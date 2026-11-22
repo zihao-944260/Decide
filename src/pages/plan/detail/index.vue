@@ -465,9 +465,10 @@ useShare(() => ({
       @scrolltolower="onScrollLower"
     >
       <view class="plan-detail__flow">
-        <!-- 三态之一：骨架屏（§11.2 用骨架代替白屏） -->
-        <view v-if="phase === 'loading'" class="plan-detail__state">
-          <BaseSkeleton type="detail" :rows="5" :avatar="true" />
+        <!-- 三态之一：骨架屏（§11.2 用骨架代替白屏）。骨架自带四张卡的内衬与卡间距，
+           页面这一层只给左右留白，宽度与 `.plan-detail__card` 逐格对齐 -->
+        <view v-if="phase === 'loading'" class="plan-detail__skeleton">
+          <BaseSkeleton type="detail" :rows="5" :count="2" />
         </view>
 
         <!-- 三态之二：错误 / 缺参重试 -->
@@ -710,6 +711,14 @@ useShare(() => ({
 .plan-detail__state {
   @include card;
   margin: $card-gap $space-3 0;
+}
+
+// 骨架容器：只给左右留白（卡片内衬与 $card-gap 上间距在 BaseSkeleton 内部，与真卡同源）。
+// flex 列顺带把组件宿主节点块化，宿主是 inline 时内部的 width:100% 会拿不到宽度
+.plan-detail__skeleton {
+  @include flex-column;
+  width: 100%;
+  padding: 0 $space-3;
 }
 
 .plan-detail__title {

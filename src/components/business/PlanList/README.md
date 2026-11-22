@@ -54,7 +54,7 @@ Skyline `scroll-view type="list"` 上 **`scroll-top` 不生效**（模拟器实�
 
 | 条件                          | 呈现                                                    |
 | ----------------------------- | ------------------------------------------------------- |
-| `!loaded && !error`           | `BaseSkeleton type="card" :rows="3" :avatar`            |
+| `!loaded && !error`           | `BaseSkeleton type="card" :count="5"`（五张仿 PlanCard 的整卡，铺出首屏底边半行） |
 | `loaded && list 空 && !error` | `BaseEmpty`（可带操作按钮）                             |
 | `error`（首屏失败）           | 骨架屏收起，底部 `BaseLoadMore status="error"` 点击重试 |
 | `loading` 且已有数据          | `BaseLoadMore status="loading"`                         |

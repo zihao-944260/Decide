@@ -750,7 +750,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
 
     <view class="plan-edit__flow">
       <view v-if="phase === 'loading'" class="plan-edit__state">
-        <BaseSkeleton type="detail" :rows="6" :avatar="false" />
+        <BaseSkeleton type="list" :count="1" :rows="6" title />
       </view>
 
       <view v-if="phase === 'error'" class="plan-edit__state">

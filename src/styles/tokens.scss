@@ -139,7 +139,12 @@ $spinner-sm: 28rpx;
 $spinner-md: 40rpx;
 $modal-width: 600rpx;
 $toast-max-width: 480rpx;
+// 骨架条高度三档 + 大标题档：按真实文本的行盒算（字号 × 行高），骨架换真内容时不跳版。
+// sm=font-xs 元信息（昵称/时间/计数/比例标签）、默认=正文行、lg=卡片标题与倒计时胶囊、
+// xl=详情页大标题（$font-xl × $line-tight ≈ 52rpx）与详情页大号倒计时胶囊
+$skeleton-bar-height-sm: 24rpx;
 $skeleton-bar-height: 32rpx;
 $skeleton-bar-height-lg: 44rpx;
+$skeleton-bar-height-xl: 56rpx;
 $toast-icon-size: 44rpx;
 $toast-offset-top: 45%;

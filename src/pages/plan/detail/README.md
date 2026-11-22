@@ -9,7 +9,7 @@ WBS **T3.11**（详情页整体编排：滚动容器 / 评论区触底加载 / �
 view.plan-detail                        ← @include page-root（页面本身不滚动，flex 纵向）
 ├─ BaseNavbar                           ← navigationStyle: custom，可返回；在 flex 列内、不 fixed
 ├─ scroll-view（不带 type）             ← ★ 全页唯一滚动流（Skyline；type="list" 是虚拟列表，本页内容异构，不用）
-│   ├─ [loading] BaseSkeleton type="detail"
+│   ├─ [loading] BaseSkeleton type="detail"（仿本页四张卡的整页骨架：作者/标题/正文 → 配图 → 表决 → 评论）
 │   ├─ [error]   BaseEmpty（文案 + 重新加载）
 │   ├─ [ready]   头部卡：BaseAvatar + 昵称 / CountDown(tone=chip,size=lg) → 分割线 → 标题 → 正文
 │   ├─ [ready]   正文：ContentRenderer :blocks（组件内部 sanitizeBlocks，页面不清洗第二遍）

@@ -226,7 +226,8 @@ defineExpose({
     <view v-if="innerTopGap" class="plan-list__top" />
 
     <view v-if="showSkeleton" class="plan-list__skeleton">
-      <BaseSkeleton type="card" :rows="3" :avatar="true" :animated="animated" />
+      <!-- 首屏画五张整卡：骨架卡 143.6 + 间距 20.8，五张 801px 高出容器 757px，底边自然露半行（#64） -->
+      <BaseSkeleton type="card" :count="5" :animated="animated" />
     </view>
 
     <view v-else-if="showEmpty" class="plan-list__empty">
@@ -247,9 +248,20 @@ defineExpose({
           @action="onSwipeAction(item, $event)"
           @swiping-change="onSwipingChange"
         >
-          <PlanCard :summary="item" :animated="animated" @click="onCardClick" @expire="onCardExpire" />
+          <PlanCard
+            :summary="item"
+            :animated="animated"
+            @click="onCardClick"
+            @expire="onCardExpire"
+          />
         </SwipeDelete>
-        <PlanCard v-else :summary="item" :animated="animated" @click="onCardClick" @expire="onCardExpire" />
+        <PlanCard
+          v-else
+          :summary="item"
+          :animated="animated"
+          @click="onCardClick"
+          @expire="onCardExpire"
+        />
       </view>
 
       <BaseLoadMore v-if="footerVisible" :status="footerStatus" @retry="onFooterRetry" />
