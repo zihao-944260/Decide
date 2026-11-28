@@ -17,9 +17,12 @@
     "commit": "node ./node_modules/cz-customizable/standalone.js"
   },
   "lint-staged": {
-    "*.{vue,ts,js,json,css,scss}": [
+    "*.{vue,ts,js}": [
       "prettier --write",
       "eslint --fix"
+    ],
+    "*.{json,css,scss}": [
+      "prettier --write"
     ]
   },
   "dependencies": {
@@ -41,7 +44,9 @@
     "@dcloudio/vite-plugin-uni": "3.0.0-5030420261029002",
     "@typescript-eslint/eslint-plugin": "^8.73.0",
     "@typescript-eslint/parser": "^8.73.0",
+    "@vitejs/plugin-vue": "5",
     "@vue/runtime-core": "3.4.21",
+    "@vue/test-utils": "2.4.6",
     "@vue/tsconfig": "0.5.1",
     "commitizen": "^4.3.2",
     "cz-customizable": "^7.5.4",
@@ -56,6 +61,7 @@
     "sass": "1.77.8",
     "typescript": "5.4.5",
     "vite": "5.2.8",
+    "vitest": "1.6.0",
     "vue-eslint-parser": "^10.4.2",
     "vue-tsc": "2.0.19"
   }

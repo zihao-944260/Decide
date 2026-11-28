@@ -1,3 +1,4 @@
+import type { TextColorEntry } from '@/constants/plan'
 import type { ParagraphStyle } from '@/utils/blocks'
 import type { TextBlock } from '@/types/models'
 
@@ -13,6 +14,12 @@ export interface Props {
   disabled?: boolean
   /** 当前有聚焦块（页面喂 `!!focusId`）：工具栏不认识焦点，删除项能否点由页面下结论 */
   canRemove?: boolean
+  /**
+   * 正文色板：`textColors(theme.applied)`（constants/plan）。
+   * 色值由页面按**当前主题**取，组件不读主题 store（§9.1 边界：编辑组件只吃 props）,
+   * 也不写第二份色值。空数组 = 不渲染色板行。
+   */
+  colors?: TextColorEntry[]
 }
 
 /**

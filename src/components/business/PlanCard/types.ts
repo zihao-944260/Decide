@@ -11,6 +11,11 @@ export interface Props {
   status?: number
   /** 比例条宽度过渡开关，页面滚动卡顿时可整屏关掉 */
   animated?: boolean
+  /**
+   * 本实例是主题波圆盘里的副本：子树变量已是目标主题，open-container 的底色 prop
+   * 也必须直接取目标主题（applied 要等撤盘才翻），否则半透明已截止卡叠旧色容器显灰。
+   */
+  ghost?: boolean
 }
 
 export type Emits = {

@@ -13,6 +13,14 @@ export interface Props {
    * 拦截只能挂在这个按钮上；iOS 侧滑返回无法在此覆盖，见组件 README）。
    */
   guardBack?: boolean
+  /** 是否显示标题栏右上角的主题开关（默认显示；编辑页传 false，写作途中不换肤） */
+  themeToggle?: boolean
+  /**
+   * 圆盘副本（逐像素揭示 ghost）：副本整棵变量由页面根 groupVarsStyle 直接下发（instant 目标色），
+   * 不参与分组翻色，也避免与真页 .base-navbar 同名选择器在 refreshCaches 量矩形时互相串位。
+   * 副本传 true；真页用默认 false。
+   */
+  preview?: boolean
 }
 
 export type Emits = {

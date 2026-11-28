@@ -16,13 +16,19 @@ import CountDown from '@/components/business/CountDown/index.vue'
 import VoteRatioBar from '@/components/business/VoteRatioBar/index.vue'
 import { PlanStatus } from '@/constants/plan'
 import { usePlanStore } from '@/stores/plan'
+import { peekNow } from '@/composables/useServerNow'
 import type { PlanOption, VoteCounts } from '@/types/models'
 import { compactCount } from '@/utils/format'
 import type { Props, Emits } from './types'
+import { useThemeStore, useThemeSweep } from '@/stores/theme'
 
 const props = withDefaults(defineProps<Props>(), {
-  animated: true
+  animated: true,
+  ghost: false
 })
+const theme = useThemeStore()
+// 主题波分组：卡片是列表里逐个扫过的基本单位，绑在外层 wrap 上（open-container 会裁切子树，样式挂这里最稳）
+const sweepStyle = useThemeSweep('.plan-card__wrap')
 const emit = defineEmits<Emits>()
 
 const planStore = usePlanStore()
@@ -48,8 +54,20 @@ const options = computed<PlanOption[]>(() => props.summary.options ?? [])
 /** 选项表决（>=2 与 VoteRatioBar 同闸门）：底栏不再摆赞同/反对，避免与每选项条两套口径（#65） */
 const hasOptions = computed(() => options.value.length >= 2)
 
-/** 倒计时归零那一刻由 CountDown 报上来，只做视觉置灰（真状态云端裁决，§8.5） */
-const expired = ref(false)
+/**
+ * 倒计时归零那一刻由 CountDown 报上来，只做视觉置灰（真状态云端裁决，§8.5）。
+ * 初值按「挂载时是否已过期」算，而不是恒 false：
+ * 逐像素揭示圆盘里的**副本** PlanCard 是起波才新挂载的，它的 CountDown 刚 setup、
+ * `if (mounted)` 过滤掉了首帧归零，expired 会停在 false —— 于是副本画成「未截止(亮)」，
+ * 而真页这张卡早已归零(灰)，撤盘瞬间 亮→灰 跳变（"先亮后灰"，实测 74.8→34.0）。
+ * 用 deadline 直接算初值：副本首帧就是截止态，与真页逐像素一致。deadline 缺失按未过期。
+ */
+function initialExpired(status?: number, deadline?: number): boolean {
+  if (status === PlanStatus.Ended || status === PlanStatus.Removed) return true
+  if (typeof deadline === 'number' && deadline > 0 && deadline <= peekNow()) return true
+  return false
+}
+const expired = ref(initialExpired(props.summary.status, props.summary.deadline))
 
 /**
  * 首次出现上升（#63）：首页列表是 scroll-view type="list"（Skyline 虚拟列表），
@@ -117,6 +135,7 @@ const closed = computed(() => {
 const rootClass = computed(() => {
   const cls = ['plan-card']
   if (closed.value) cls.push('plan-card--closed')
+  if (theme.ghostInstant) cls.push('plan-card--instant')
   return cls
 })
 
@@ -131,6 +150,15 @@ const hasCover = computed(() => !!props.summary.cover)
 const agreeText = computed(() => `赞同 ${compactCount(votes.value.agree)}`)
 const disagreeText = computed(() => `反对 ${compactCount(votes.value.disagree)}`)
 const commentText = computed(() => `评论 ${compactCount(props.summary.commentCount)}`)
+
+/**
+ * open-container 的底色是原生 prop（不吃 CSS 变量），sweep 分组翻色时 applied 还没 commit，
+ * backgroundHex 仍停在旧主题 —— 已截止卡 opacity:0.6 叠在旧色容器上就是「先灰后深」。
+ * 分组已翻（sweepStyle 非空）时改绑目标主题色，与子树变量同帧切换。
+ */
+const containerColor = computed(() =>
+  props.ghost || sweepStyle.value ? theme.targetBackgroundHex : theme.backgroundHex
+)
 
 /** OpenContainer 实例查询的兜底窗口：查不到也必须放行点击，绝不把导航卡死 */
 const OPEN_CONTAINER_QUERY_TIMEOUT = 200
@@ -182,13 +210,13 @@ function onExpire(): void {
        框架把卡片位置无缝放大成详情页。数字是 px（12 = 卡片 24rpx 在 375 屏上的实际圆角）；
        底色取页面灰：closed 态与页面融为一体，open 态与详情页底色一致。
        @tap 挂在 open-container 上；入场上升的位移在它外层的 __wrap 上（容器会裁切子树，位移不能放里面）。 -->
-  <view :class="wrapClass">
+  <view :class="wrapClass" :style="sweepStyle">
     <open-container
       class="plan-card__open"
-      closed-color="#f5f6f8"
+      :closed-color="containerColor"
       closed-border-radius="12"
       closed-elevation="0"
-      open-color="#f5f6f8"
+      :open-color="containerColor"
       open-border-radius="0"
       open-elevation="0"
       transition-type="fade"
@@ -261,11 +289,15 @@ function onExpire(): void {
 }
 
 .plan-card {
+  @include theme-wave;
   @include card;
   width: 100%;
   box-shadow: $shadow-card;
-  // 位移动画在 __wrap 上；卡片自身只保留 opacity 的快档
-  transition: opacity $duration-fast;
+  // 位移动画在 __wrap 上；卡片自身 opacity 快档并入 theme-wave 属性列表（简写不能单独再写，会盖掉那 4 条）
+  transition-property: background-color, color, border-color, opacity;
+  transition-duration:
+    $duration-wave-blend, $duration-wave-blend, $duration-wave-blend, $duration-fast;
+  transition-timing-function: linear linear linear ease;
 }
 
 .plan-card--hover {
@@ -273,8 +305,30 @@ function onExpire(): void {
 }
 
 // 截止/软删：整卡置灰（§8.5「前端只置灰不判状态」的视觉落点）
+// 置灰走 opacity，而 .plan-card 根的 opacity 挂 $duration-fast（150ms）补间、background-color 挂 180ms：
+// 已截止卡片在切主题撤盘帧会"先亮后灰"（背景/灰度从旧值补间过去）。置灰是**卡片状态**而非主题色，
+// 不该跟主题走补间 —— 直接关掉本卡所有承色/opacity 过渡，截止那刻就是稳定 0.6 灰，撤盘也瞬间对齐。
+// width（__wrap 的入场上升）不在本节点，不受影响。
 .plan-card--closed {
   opacity: 0.6;
+  transition-property: background-color, color, border-color, opacity;
+  transition-duration: 0s;
+  transition-timing-function: linear;
+}
+
+// ghost 撤盘帧 instant 对齐：撤盘前一刻关掉整卡补间，撤盘瞬间真页卡片=盘内目标色，不露补间旧色。
+// 关键：__closed 态的置灰走 opacity，而 .plan-card 根的 opacity 本来挂 $duration-fast 补间（theme-wave 列表第 4 项），
+// 撤盘帧若不清它，0.6 灰度会从 1 慢慢补间过去 = 已截止卡片"闪一下"。这里把根的 opacity 也压到 0s。
+// 子节点承色三项同样压 0s。width（进度）等数据动画不在这里。
+.plan-card--instant,
+.plan-card--instant .plan-card__wrap,
+.plan-card--instant .plan-card__nick,
+.plan-card--instant .plan-card__title,
+.plan-card--instant .plan-card__desc,
+.plan-card--instant .plan-card__stat {
+  transition-property: background-color, color, border-color, opacity;
+  transition-duration: 0s;
+  transition-timing-function: linear;
 }
 
 .plan-card__head {
@@ -297,6 +351,7 @@ function onExpire(): void {
 
 .plan-card__nick {
   @include ellipsis-1;
+  @include theme-wave;
   flex: 1;
   font-size: $font-sm;
   color: $color-text-2;
@@ -309,6 +364,7 @@ function onExpire(): void {
 
 .plan-card__title {
   @include ellipsis-1;
+  @include theme-wave;
   width: 100%;
   margin-top: $space-2;
   font-size: $font-md;
@@ -319,6 +375,7 @@ function onExpire(): void {
 
 .plan-card__desc {
   @include ellipsis-1;
+  @include theme-wave;
   width: 100%;
   margin-top: $space-1;
   font-size: $font-sm;
@@ -347,6 +404,7 @@ function onExpire(): void {
 }
 
 .plan-card__stat {
+  @include theme-wave;
   flex-shrink: 0;
   margin-right: $space-3;
   font-size: $font-xs;

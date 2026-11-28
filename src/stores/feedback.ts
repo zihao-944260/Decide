@@ -7,8 +7,8 @@ import { computed, ref } from 'vue'
  *
  * 为什么状态放 store 而不是命令式挂载：小程序没有 DOM，运行时 createComponent 挂不上，
  * 所以「页面里预先渲染好组件 + store 翻 visible」是唯一可行的命令式反馈形态。
- * 简单反馈仍走 useToast/useModal 的原生 uni API；这里只服务于需要自定义样式的那一层。
- * 由页面 import agent A 的组件并绑定本 store 的状态与 resolve 回调。
+ * 深色模式的确认框与动作菜单使用这条链路，浅色仍保留原生弹窗观感。
+ * 由页面 import 基础组件并绑定本 store 的状态与 resolve 回调。
  */
 
 export interface DialogState {

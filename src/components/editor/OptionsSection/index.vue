@@ -247,7 +247,7 @@ watch(
 
 .options-section__add-text {
   font-size: $font-md;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .options-section__add-text--off {
@@ -262,6 +262,6 @@ watch(
 }
 
 .options-section__hint--warn {
-  color: $color-danger;
+  color: $color-danger-text;
 }
 </style>

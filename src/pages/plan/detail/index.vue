@@ -20,7 +20,9 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import BaseAvatar from '@/components/base/BaseAvatar/index.vue'
+import BaseActionSheet from '@/components/base/BaseActionSheet/index.vue'
 import BaseEmpty from '@/components/base/BaseEmpty/index.vue'
+import BaseModal from '@/components/base/BaseModal/index.vue'
 import BaseNavbar from '@/components/base/BaseNavbar/index.vue'
 import BaseSkeleton from '@/components/base/BaseSkeleton/index.vue'
 import CommentInput from '@/components/business/CommentInput/index.vue'
@@ -60,6 +62,16 @@ import {
 import type { KeyboardPayload, PublishResult } from '@/components/business/CommentInput/types'
 import type { DetailQuery, DetailView, LoadPhase } from './types'
 import { DETAIL_TAIL_ID, EMPTY_DETAIL_VIEW } from './types'
+import BaseThemeTransition from '@/components/base/BaseThemeTransition/index.vue'
+import type { ActionSheetItem } from '@/components/base/BaseActionSheet/types'
+import { useThemeStore, useThemeSweep } from '@/stores/theme'
+
+const theme = useThemeStore()
+// 主题波分组：详情页自上而下四块，波扫到哪块哪块换成新主题（波浪原点在导航栏，延迟最小）
+const sweepCard = useThemeSweep('.plan-detail__card')
+const sweepOptions = useThemeSweep('.plan-detail__options')
+const sweepVote = useThemeSweep('.plan-detail__card--vote')
+const sweepComments = useThemeSweep('.plan-detail__comments')
 
 /** 跨页失效标识取自 `@/constants/pages`（唯一字面量来源）；本页是 planDetail，别写成通配 '*' */
 
@@ -68,6 +80,32 @@ const userStore = useUserStore()
 const appStore = useAppStore()
 const sheet = useActionSheet()
 const modal = useModal()
+const sheetState = computed(() => sheet.state.value)
+const modalState = computed(() => modal.state.value)
+
+function onSheetSelect(_action: ActionSheetItem, index: number): void {
+  sheet.resolve(index)
+}
+
+function onSheetCancel(): void {
+  sheet.resolve(-1)
+}
+
+function onSheetVisible(visible: boolean): void {
+  if (!visible) sheet.close()
+}
+
+function onModalConfirm(): void {
+  modal.resolve(true)
+}
+
+function onModalCancel(): void {
+  modal.resolve(false)
+}
+
+function onModalVisible(visible: boolean): void {
+  if (!visible) modal.closeCustom()
+}
 
 const planId = ref('')
 const phase = ref<LoadPhase>('loading')
@@ -452,7 +490,11 @@ useShare(() => ({
 </script>
 
 <template>
-  <view class="plan-detail">
+  <page-meta
+    :background-color="theme.backgroundHex"
+    :background-text-style="theme.windowTextStyle"
+  />
+  <view class="plan-detail" :style="theme.rootStyle">
     <!-- 导航在 flex 列内、不 fixed：页面本身不滚动，吸顶由结构保证 -->
     <BaseNavbar class="plan-detail__nav" title="计划详情" />
 
@@ -481,7 +523,7 @@ useShare(() => ({
         让滚动流里直接就是区块卡片，中间不插 <block> 包装。
       -->
         <!-- 第一卡（用户裁定 2026-11-13）：作者行在最上方 → 标题 → 正文，同一色块 -->
-        <view v-if="ready" class="plan-detail__card">
+        <view v-if="ready" class="plan-detail__card" :style="sweepCard">
           <view class="plan-detail__author">
             <BaseAvatar class="plan-detail__avatar" :src="view.authorAvatar" size="sm" />
             <text class="plan-detail__author-name">{{ view.authorName }}</text>
@@ -509,7 +551,7 @@ useShare(() => ({
         开关关闭 / 选项不足 2 个时组件自己整块不渲染，所以外层只给留白、不给底色，
         空的时候是一格 0 高，页面也不需要再判一次空。
       -->
-        <view v-if="ready && hasOptions" class="plan-detail__options">
+        <view v-if="ready && hasOptions" class="plan-detail__options" :style="sweepOptions">
           <OptionCardList
             :options="view.options"
             :votable="!view.isAuthor"
@@ -521,7 +563,7 @@ useShare(() => ({
         </view>
 
         <!-- 投票区：比例展示的唯一出口是 VoteRatioBar，所以 VoteActions 不再开 showCount -->
-        <view v-if="ready" class="plan-detail__card">
+        <view v-if="ready" class="plan-detail__card plan-detail__card--vote" :style="sweepVote">
           <view class="plan-detail__section-head">
             <text class="plan-detail__section-title">表决</text>
             <text v-if="view.closed" class="plan-detail__section-note">已截止</text>
@@ -554,7 +596,11 @@ useShare(() => ({
         底色卡片不写左右 padding —— CommentList 自己带 0 $space-3 的留白，叠两层会双倍缩进。
         0 条评论整块不渲染（发表第一条后 count 变 1、模块出现，吸底输入条始终在）。
       -->
-        <view v-if="ready && view.commentCount > 0" class="plan-detail__comments">
+        <view
+          v-if="ready && view.commentCount > 0"
+          class="plan-detail__comments"
+          :style="sweepComments"
+        >
           <view class="plan-detail__comments-head">
             <text class="plan-detail__section-title">评论</text>
             <text class="plan-detail__section-count">{{ view.commentCount }}</text>
@@ -675,6 +721,26 @@ useShare(() => ({
         </view>
       </scroll-view>
     </draggable-sheet>
+    <BaseModal
+      :visible="modalState.visible"
+      :title="modalState.title"
+      :content="modalState.content"
+      :confirm-text="modalState.confirmText"
+      :cancel-text="modalState.cancelText"
+      :danger="modalState.danger"
+      @update:visible="onModalVisible"
+      @confirm="onModalConfirm"
+      @cancel="onModalCancel"
+    />
+    <BaseActionSheet
+      :visible="sheetState.visible"
+      :title="sheetState.title"
+      :actions="sheetState.actions"
+      @update:visible="onSheetVisible"
+      @select="onSheetSelect"
+      @cancel="onSheetCancel"
+    />
+    <BaseThemeTransition />
   </view>
 </template>
 
@@ -704,6 +770,7 @@ useShare(() => ({
 
 // 卡片容器：统一「左右留白 + 上间距」，Skyline 下 margin 不折叠，所以只给单侧
 .plan-detail__card {
+  @include theme-wave;
   @include card;
   margin: $card-gap $space-3 0;
 }
@@ -765,6 +832,7 @@ useShare(() => ({
 }
 
 .plan-detail__options {
+  @include theme-wave;
   @include flex-column;
   // 与其他卡片同一笔上间距（$card-gap）；外层已按 hasOptions 判空，空时整块不渲染不留缝
   margin-top: $card-gap;
@@ -803,6 +871,7 @@ useShare(() => ({
 }
 
 .plan-detail__comments {
+  @include theme-wave;
   @include flex-column;
   // 下外边距刻意比卡间距大一档（48 vs 40rpx）：评论块与吸底输入条之间多留呼吸
   margin: $card-gap $space-3 $space-5;

@@ -87,7 +87,8 @@ const pascal = (tag) => tag.replace(/(^|[-_])(\w)/g, (_, _sep, ch) => ch.toUpper
 const problems = []
 for (const file of vueFiles(ROOT)) {
   const source = readFileSync(file, 'utf8')
-  const script = source.slice(0, source.indexOf('</script>'))
+  // 只看第一个 </script> 会漏块：PlanCard 这类组件在 <script setup> 之前还有一段模块作用域的 <script>
+  const script = [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n')
   const names = importedNames(script)
   const tpl = stripComments(templateOf(source))
   for (const m of tpl.matchAll(/<([a-zA-Z][\w[-]*)(?=[\s/>])/g)) {

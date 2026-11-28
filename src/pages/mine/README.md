@@ -220,9 +220,15 @@ function onSwipeAction(key: string, planId: string): void {
     return
   }
   switch (key as ManageActionKey) {
-    case 'edit': goEdit(planId); break
-    case 'closeEarly': void closeEarly(planId); break
-    case 'remove': void removeFlow(summary); break
+    case 'edit':
+      goEdit(planId)
+      break
+    case 'closeEarly':
+      void closeEarly(planId)
+      break
+    case 'remove':
+      void removeFlow(summary)
+      break
   }
 }
 ```
@@ -341,7 +347,7 @@ invalidatePage(DETAIL_PAGE_KEY)
 showToastMsg('已删除')
 ```
 
-`modal.confirm` 是 `uni.showModal` 的封装出口 —— 页面里不出现裸 `uni.showModal` / `uni.showToast`（§12-6）。
+`modal.confirm` 是主题感知的确认出口：浅色保留 `uni.showModal`，深色走 feedback store + 页面内的 `<BaseModal>`；页面里不出现裸 `uni.showModal` / `uni.showToast`（§12-6）。
 `mutationInFlight` 是普通 `let` 而不是 `ref`：它只拦事件、模板不读，做成响应式状态是假装它参与渲染。
 
 ## 6. 删除 / 截止之后跨页怎么收敛（§12 J2-6）
@@ -477,10 +483,8 @@ showToastMsg('已删除')
 
 ## 9. 待真机 / 模拟器复核（清单没写 ≠ 可用，§2.8）
 
-1. **`uni.showActionSheet`（详情页评论长按菜单）在 Skyline 下的表现**：本页长按菜单 2026-11-21 取消
-   （改左滑按钮条，见 §5），只剩详情页（`pages/plan/detail`）的评论长按还在用，复核结论归详情页 README §5-5。
-   退路不变：`sheet.open()` + 在页面根下渲染 `<BaseActionSheet>`（`scroll-view` 的兄弟节点）。
-2. **`uni.showModal`（两个二次确认）**：同上，原生弹窗，零条目。退路：`modal.confirmCustom()` + `<BaseModal>`。
+1. **详情页评论长按菜单**：浅色走原生 `uni.showActionSheet`，深色走 `<BaseActionSheet>`；本页已不承担该入口。
+2. **二次确认**：浅色保留原生 `uni.showModal`，深色由 `<BaseModal>` 接管；两条路径共用 `modal.confirm()` 的 Promise 契约。
 3. **`uni.showLoading` / `hideLoading`（提前截止的两个往返）**：零条目。
    去掉它不影响正确性，只影响「点了之后 2~16s 没有任何反馈」的观感 —— 真机若表现异常就直接删掉这一段。
 4. **`refresher-enabled` 的下拉刷新头**：`PlanList/README.md` 已列未实测；本页额外要看的是一处新组合 ——
@@ -521,6 +525,6 @@ showToastMsg('已删除')
 | 自己发 `user.stats` 拉数字              | §12 J2-2 点名禁止；改为上报缺口 1                               |
 | 「立即截止」                            | 云端不接受 `deadline <= now`（缺口 6）                          |
 | 页面自己写 `onShow` / `onHide` / 定时器 | 全部归 `usePageRefresh` + `utils/ticker`                        |
-| 长按入口（含 `<BaseActionSheet>`）       | 2026-11-21 用户裁定取消；管理入口收敛到左滑按钮条（§5）        |
+| 长按入口（含 `<BaseActionSheet>`）      | 2026-11-21 用户裁定取消；管理入口收敛到左滑按钮条（§5）         |
 | 编辑页返回后读它的返回值 diff           | 没有返回值可读（`navigateTo` 不回传），统一 `markStale()` 重拉  |
 | 列表项动画 / worklet                    | 兼容清单 §2.5：SharedValue 无法经 Vue 模板承载                  |

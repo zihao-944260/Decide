@@ -1,6 +1,7 @@
 {
   "libVersion": "3.18.0",
   "projectname": "Decide",
+  "miniprogramRoot": "dist/dev/mp-weixin/",
   "setting": {
     "urlCheck": true,
     "coverView": true,

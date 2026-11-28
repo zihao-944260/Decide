@@ -10,16 +10,25 @@
  */
 import BaseNavbar from '@/components/base/BaseNavbar/index.vue'
 import BaseTabBar from '@/components/base/BaseTabBar/index.vue'
+import BaseThemeTransition from '@/components/base/BaseThemeTransition/index.vue'
+import { useThemeStore } from '@/stores/theme'
+
+const theme = useThemeStore()
 </script>
 
 <template>
-  <view class="ideas">
-    <BaseNavbar class="ideas__nav" title="Great Ideas" :backable="false" />
+  <page-meta
+    :background-color="theme.backgroundHex"
+    :background-text-style="theme.windowTextStyle"
+  />
+  <view class="ideas" :style="theme.rootStyle">
+    <BaseNavbar class="ideas__nav" title="Great Ideas" :backable="false" :theme-toggle="false" />
 
     <!-- 空页面：只吃剩余高度，把页面底色铺满到视口底 -->
     <view class="ideas__body" />
 
     <BaseTabBar active="ideas" />
+    <BaseThemeTransition />
   </view>
 </template>
 

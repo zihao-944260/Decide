@@ -59,6 +59,12 @@ function onRetry(): void {
       @load="onLoad"
       @error="onError"
     />
+    <!--
+      白底内容图在深色下必须压暗，否则一张截图会亮得像没换肤。走叠加层而不是 filter：
+      filter 实测也精确生效（spike S5 比值 0.8504），但蒙层色能进令牌表被 check-theme 对账，
+      且浅色下令牌本身就是全透明，不需要为深色再写一套类。
+    -->
+    <view v-if="showImage" class="base-image__scrim" />
     <view v-if="!src || failed" class="base-image__placeholder" @tap.stop="onRetry">
       <text v-if="failed" class="base-image__retry-text">加载失败，点击重试</text>
     </view>
@@ -71,6 +77,15 @@ function onRetry(): void {
   width: 100%;
   overflow: hidden;
   background-color: $color-fill;
+}
+
+.base-image__scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background-color: $color-img-scrim;
 }
 
 .base-image--sm {

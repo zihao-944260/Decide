@@ -32,15 +32,27 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { TABBAR_ITEMS, TABBAR_SLOT_WIDTH, type TabBarKey } from '@/constants/tabbar'
 import { useTabBarStore } from '@/stores/tabbar'
 import type { Props } from './types'
+import { useThemeStore, useThemeSweep } from '@/stores/theme'
 
 /**
  * 挂载首帧到起跑之间的等待。真下一帧没有可靠的口子（Skyline 不给 JS 侧 rAF），
  * 给 32ms 是让「起点」先被画出去，否则起点和终点写在同一帧里，transition 直接不起作用。
  */
+const theme = useThemeStore()
 const SLIDE_START_MS = 32
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { pinned: true, preview: false })
+// 置底栏是离原点最远的承色面之一：波扫到底部时才换色。
+// 圆盘副本（preview）不注册分组：它的整棵变量由页面根 groupVarsStyle 直接下发（instant 目标色），
+// 不参与分组翻色，也避免与真页 .base-tabbar 同名选择器在 refreshCaches 量矩形时互相串位。
+const liveTabbarSweep = !props.preview ? useThemeSweep('.base-tabbar', true) : null
+const tabbarSweep = computed(() => (liveTabbarSweep ? liveTabbarSweep.value : ''))
 const tabBar = useTabBarStore()
+
+/** 图标路径：副本（preview）取目标主题的变体，页面本体取已生效主题的 */
+function iconSrc(path: string): string {
+  return props.preview ? theme.targetAsset(path) : theme.asset(path)
+}
 
 // setup 期先认领：本页出现即说明它就是当前 tab（冷启动直达非首页时也靠这步把 store 掰回来）。
 // 正常切页时点击回调已经先写过一次，这里是空操作。
@@ -93,6 +105,7 @@ onMounted(() => {
 
 /**
  * 一个节点一个类名 + 平铺 class（不用后代/子代/伪元素选择器，兼容清单 §1.5 的编码红线）；
+
  * 选中态只落文字与图标两处，内衬已经由那颗滑块节点自己表达，不再挂在项目上。
  */
 function labelClass(key: TabBarKey): string[] {
@@ -103,7 +116,13 @@ function labelClass(key: TabBarKey): string[] {
 </script>
 
 <template>
-  <view class="base-tabbar">
+  <view
+    :class="[
+      pinned ? 'base-tabbar' : 'base-tabbar base-tabbar--flow',
+      { 'base-tabbar--instant': !preview && theme.ghostInstant }
+    ]"
+    :style="tabbarSweep"
+  >
     <view class="base-tabbar__capsule">
       <!-- 滑块本体排在内容之前：小程序没有 z-index 层级习惯用法，同层文档流里后画的盖前画的 -->
       <view class="base-tabbar__slider" :style="sliderStyle">
@@ -119,7 +138,7 @@ function labelClass(key: TabBarKey): string[] {
       >
         <image
           class="base-tabbar__icon"
-          :src="item.key === activeKey ? item.activeIcon : item.icon"
+          :src="iconSrc(item.key === activeKey ? item.activeIcon : item.icon)"
           mode="aspectFit"
         />
         <text :class="labelClass(item.key)">{{ item.text }}</text>
@@ -136,6 +155,7 @@ function labelClass(key: TabBarKey): string[] {
 // 透明带是唯一的代价：小程序没有 pointer-events 可用，盒子铺到哪儿点击就吃到哪儿，
 // 所以宁可只多盖两侧边条，也不铺满整屏宽（铺满会把列表下半屏的滚动和点击全吃掉）。
 .base-tabbar {
+  @include theme-wave;
   position: fixed;
   left: 0;
   right: 0;
@@ -145,19 +165,36 @@ function labelClass(key: TabBarKey): string[] {
   padding: 0 $space-4;
 }
 
+// 圆盘副本口径（`pinned: false`）：同一个 bottom 算的是「距视口底」，参照换成副本那个视口尺寸盒，
+// 摆出来的位置和 fixed 逐像素相同 —— 但 fixed 会不会逃逸盘沿的 overflow 裁剪没有可靠口径，不赌。
+.base-tabbar--flow {
+  position: absolute;
+}
+
+// ghost 撤盘帧 instant 对齐：关掉根与承色子节点（胶囊/jelly/label）的 180ms 补间，
+// 撤盘瞬间真页 tabbar=盘内目标色，不再露补间中的旧色。
+.base-tabbar--instant,
+.base-tabbar--instant .base-tabbar__capsule,
+.base-tabbar--instant .base-tabbar__jelly,
+.base-tabbar--instant .base-tabbar__label,
+.base-tabbar--instant .base-tabbar__label--active {
+  transition-duration: 0s !important;
+}
+
 // position: relative 是给滑块当定位参照的：滑块的 left/top 与百分比宽度都相对胶囊算。
 // overflow:hidden 在这里只是**兜底**，不是把滑块关进胶囊的手段 —— 真正保证不冲出导航的是几何：
 // $tabbar-pill-inset 留出的内衬比「最大横向形变 + 落点过冲」之和还宽（算账见 tokens 注释），
 // 滑块离胶囊沿始终有 5px 左右余量。裁剪只留给以后真把预算调爆的情况，那时它是最后一道视觉底线。
 // 裁剪随 border-radius 一起做（兼容清单「border-radius + overflow:hidden 裁剪 ✅」）。
 .base-tabbar__capsule {
+  @include theme-wave;
   position: relative;
   display: flex;
   flex-direction: row;
   align-items: stretch;
   overflow: hidden;
   height: $tabbar-height;
-  background-color: $color-bg-card;
+  background-color: $color-tabbar;
   border-radius: $radius-round;
   box-shadow: $shadow-tabbar;
 }
@@ -180,6 +217,7 @@ function labelClass(key: TabBarKey): string[] {
 // 而内衬横竖相等 ⇒ 内外两层圆角之差 = 内衬 = 圆心位移 0 ⇒ 两圈弧线严格同心，
 // 于是「色块离胶囊沿的距离」在四边和两段端点弧上都等于 $tabbar-pill-inset。
 .base-tabbar__jelly {
+  @include theme-wave;
   flex: 1;
   background-color: $color-fill;
   border-radius: $radius-round;
@@ -265,6 +303,7 @@ function labelClass(key: TabBarKey): string[] {
 }
 
 .base-tabbar__label {
+  @include theme-wave;
   margin-top: $space-1;
   font-size: $font-xs;
   line-height: $line-tight;
@@ -272,7 +311,8 @@ function labelClass(key: TabBarKey): string[] {
 }
 
 .base-tabbar__label--active {
+  @include theme-wave;
   font-weight: $font-weight-semibold;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 </style>

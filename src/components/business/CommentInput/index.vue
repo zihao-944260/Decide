@@ -283,7 +283,7 @@ defineExpose(exposed)
   left: 0;
   z-index: $z-popup;
   padding: $space-2 $space-3;
-  background-color: $color-bg-card;
+  background-color: $color-bg-sheet; // 浮在内容之上的条，属于 sheet 层
   // 上浮阴影：吸底条/顶起时与页面内容之间需要一层分离感
   box-shadow: $shadow-popup;
   transition: transform $duration-fast linear;
@@ -304,7 +304,7 @@ defineExpose(exposed)
   top: 100%;
   right: 0;
   left: 0;
-  background-color: $color-bg-card;
+  background-color: $color-bg-sheet;
 }
 
 .comment-input__row {

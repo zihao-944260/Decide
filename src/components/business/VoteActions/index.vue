@@ -157,6 +157,6 @@ function onRowTap(): void {
 .vote-actions__mine {
   margin-left: $space-2;
   font-size: $font-sm;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 </style>

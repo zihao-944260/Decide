@@ -291,7 +291,7 @@ async function openMore(): Promise<void> {
 
 // 满字提示不用后代选择器（规范按「Skyline 不支持」执行，兼容清单 §1.5），子节点自己挂修饰类
 .option-editor-card__counter-text--full {
-  color: $color-danger;
+  color: $color-danger-text;
 }
 
 .option-editor-card__more {

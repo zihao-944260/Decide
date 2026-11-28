@@ -6,9 +6,10 @@
  * 页面一行都不重复写；倒计时心跳与 onShow/onHide 归 usePageRefresh（§7.3），切 tab 回来把列表归零
  * 归 useTabScrollReset —— 页面自己一行 onShow/onHide 都不写，也不挂任何定时器。
  */
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import BaseNavbar from '@/components/base/BaseNavbar/index.vue'
 import BaseTabBar from '@/components/base/BaseTabBar/index.vue'
+import PlanCard from '@/components/business/PlanCard/index.vue'
 import PlanList from '@/components/business/PlanList/index.vue'
 import type { PlanListScrollEvent } from '@/components/business/PlanList/types'
 import { fetchPlanList } from '@/api/plan'
@@ -19,6 +20,12 @@ import { usePlanStore } from '@/stores/plan'
 import type { PageResult } from '@/types/api'
 import type { PlanSummary } from '@/types/models'
 import { logger } from '@/utils/logger'
+import BaseThemeTransition from '@/components/base/BaseThemeTransition/index.vue'
+import { useThemeStore, useThemeSweep, useThemeGhost } from '@/stores/theme'
+
+const theme = useThemeStore()
+// 主题波分组：发布浮层是页面里最大的一块实底色，波扫到底部才换
+const sweepFab = useThemeSweep('.home__fab-bar', true)
 
 /** 滚动切 FAB 的最小间隔：scroll 事件是逐帧的，不节流就是把 setData 打成刷屏（§11.1） */
 const FAB_THROTTLE_MS = 120
@@ -57,12 +64,34 @@ const fabCollapsed = ref(false)
 let lastScrollTop = 0
 let lastToggleAt = 0
 
+/* ———— 逐像素揭示圆盘（原型：只有首页备了副本，其余页仍走分组换色）———— */
+
+/** 列表实时滚动量：圆盘挂上那一刻取一次快照，波期间副本不跟着滚（副本是静态的，跟着滚对不齐） */
+const liveScrollTop = ref(0)
+/** 副本要画的卡片：起波时从列表实例抄一份引用，波中途插入/删除不会把已画的位置挪动 */
+const ghostItems = ref<PlanSummary[]>([])
+const ghostTop = ref(0)
+
+useThemeGhost()
+
+// 「圆盘出现」= 起波首帧：副本与真实页同一帧挂载，开关形变也从同一时刻开始
+watch(
+  () => theme.ghostVisible,
+  (on) => {
+    if (!on) return
+    ghostItems.value = [...(planListRef.value?.list ?? planStore.homePage()?.list ?? [])]
+    ghostTop.value = liveScrollTop.value
+  }
+)
+
 /**
  * 事件来自 PlanList 转发的内部 scroll-view（小程序原生事件不跨自定义组件边界，组件已显式 triggerEvent）。
  * scroll 是逐帧的，所以判定全部留在页面这一侧：组件只透传，不设第二套节流口径。
  */
 function onListScroll(event: PlanListScrollEvent): void {
   const top = event.detail?.scrollTop ?? 0
+  // 圆盘副本按挂载那一刻的滚动量摆位，这条必须每帧记全（下面的节流只管 FAB，不能顺带把它节掉）
+  liveScrollTop.value = top
   const now = Date.now()
   const elapsed = now - lastToggleAt
   // elapsed < 0 说明用户改了本地时钟，按「到点」放行，不能让节流条件永远为假把 FAB 冻住
@@ -75,6 +104,11 @@ function onListScroll(event: PlanListScrollEvent): void {
   lastScrollTop = top
   // 向下滚（正文优先）收起，向上滚或已回到顶部恢复
   fabCollapsed.value = top > 0 && delta > 0
+}
+
+/** 圆盘期间这层盾只吃掉一下：波走完 0.85s，这段时间不该再滚走或点开真列表 */
+function onGhostShield(): void {
+  /* 空实现：绑定本身就是目的 */
 }
 
 function onPublish(): void {
@@ -132,8 +166,12 @@ useTabScrollReset(() => {
 </script>
 
 <template>
-  <view class="home">
-    <BaseNavbar class="home__nav" title="点子商量局1" :backable="false" />
+  <page-meta
+    :background-color="theme.backgroundHex"
+    :background-text-style="theme.windowTextStyle"
+  />
+  <view class="home" :class="{ 'home--instant': theme.ghostInstant }" :style="theme.rootStyle">
+    <BaseNavbar class="home__nav" title="点子商量局" :backable="false" :theme-toggle="false" />
 
     <PlanList
       ref="planListRef"
@@ -142,7 +180,6 @@ useTabScrollReset(() => {
       :seed="seed"
       :on-page="onPage"
       :on-error="onError"
-      :auto-load="false"
       :float-clearance="true"
       :inner-top-gap="true"
       empty-text="还没有计划，点下方发布第一条"
@@ -152,9 +189,12 @@ useTabScrollReset(() => {
     />
 
     <!-- 发布按钮与我的页退出登录同款：底部居中透明浮层 + 白底 pill，列表从四周透出 -->
-    <view class="home__fab-bar">
+    <view class="home__fab-bar" :style="sweepFab">
       <view
-        :class="fabCollapsed ? 'home__fab home__fab--collapsed' : 'home__fab'"
+        :class="[
+          fabCollapsed ? 'home__fab home__fab--collapsed' : 'home__fab',
+          { 'home__fab--instant': theme.ghostInstant }
+        ]"
         hover-class="home__fab--hover"
         @tap="onPublish"
       >
@@ -165,6 +205,45 @@ useTabScrollReset(() => {
 
     <!-- 底部导航：fixed 悬浮，不占这一列的空间；滚动到底的让位由 PlanList 在内容尾部垫（float-clearance） -->
     <BaseTabBar active="home" />
+
+    <!--
+      逐像素揭示圆盘（原型）：这一页的第二份渲染 —— 导航、卡片、发布 pill、底部胶囊各再画一遍，
+      整棵绑目标主题的变量（theme.groupVarsStyle），装进随波锋长大的圆形窗口里。
+      盘沿用的是 border-radius + overflow: hidden（Skyline 实测裁剪生效，spike 弦长与理论值差 0–2px），
+      不是遮罩：mask-image / clip-path 在本环境被静默忽略，页面快照两条通道也都不成立（兼容清单 §2.6）。
+      外壳与盒内偏移全由 store 按半径逐帧算，页面只负责把内容按真页面的同一套尺寸画出来。
+    -->
+    <view v-if="theme.ghostVisible" class="home__ghost" :style="theme.ghostDiscStyle">
+      <view class="home__ghost-page" :style="`${theme.groupVarsStyle};${theme.ghostPageStyle}`">
+        <BaseNavbar
+          class="home__ghost-nav"
+          title="点子商量局"
+          :backable="false"
+          :theme-toggle="false"
+          preview
+        />
+        <view class="home__ghost-list">
+          <view class="home__ghost-flow" :style="`transform: translateY(-${ghostTop}px)`">
+            <view class="home__ghost-gap" />
+            <view v-for="item in ghostItems" :key="item.planId" class="home__ghost-item">
+              <PlanCard :summary="item" :animated="false" ghost />
+            </view>
+          </view>
+        </view>
+        <view class="home__ghost-bar">
+          <!-- 发布 pill 连当前收起状态一起抄：盘里盘外同一帧必须长得一样 -->
+          <view :class="fabCollapsed ? 'home__fab home__fab--collapsed' : 'home__fab'">
+            <text class="home__fab-plus">+</text>
+            <text class="home__fab-text">发布</text>
+          </view>
+        </view>
+        <BaseTabBar class="home__ghost-tabbar" active="home" :pinned="false" :preview="true" />
+      </view>
+    </view>
+    <!-- 波期间把整页交互按住：真列表被滚走就和盘里那份对不上了（小程序没有 pointer-events，只能盖一层） -->
+    <view v-if="theme.ghostVisible" class="home__ghost-shield" @tap="onGhostShield" />
+
+    <BaseThemeTransition :show-toggle="true" />
   </view>
 </template>
 
@@ -205,21 +284,32 @@ useTabScrollReset(() => {
 }
 
 .home__fab {
+  @include theme-wave;
   @include flex-center;
   min-height: $tap-min-height;
   padding: 0 $space-5;
   background-color: $color-bg-card;
   border-radius: $radius-round;
   box-shadow: $shadow-popup;
-  // 动效只走 CSS transition（兼容清单 §2.5：worklet 跟手在本工程不可用）
-  transition:
-    opacity $duration-base,
-    transform $duration-base;
+  // 动效只走 CSS transition（兼容清单 §2.5：worklet 跟手在本工程不可用）；
+  // opacity/transform 并入 theme-wave 的属性列表，简写不能单独再写（会盖掉 theme-wave 那 4 条）
+  transition-property: background-color, color, border-color, opacity, transform;
+  transition-duration:
+    $duration-wave-blend, $duration-wave-blend, $duration-wave-blend, $duration-base, $duration-base;
+  transition-timing-function: linear linear linear ease ease;
 }
 
 .home__fab--collapsed {
   opacity: 0.5;
   transform: scale(0.85);
+}
+
+// ghost 撤盘帧 instant 对齐：撤盘瞬间真页发布 pill 底色/边框=盘内目标色，不露 180ms 补间旧色；
+// 只关承色三项，opacity/transform（收起缩放）动画保留——那是滚动收起的交互，不该被主题撤盘吞掉。
+.home__fab--instant {
+  transition-property: background-color, color, border-color;
+  transition-duration: 0s;
+  transition-timing-function: linear;
 }
 
 .home__fab--hover {
@@ -231,12 +321,90 @@ useTabScrollReset(() => {
   font-size: $font-lg;
   font-weight: $font-weight-medium;
   line-height: $line-tight;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .home__fab-text {
   font-size: $font-md;
   font-weight: $font-weight-medium;
-  color: $color-primary;
+  color: $color-primary-text;
+}
+
+/* ——————————————————————— 逐像素揭示圆盘（原型）———————————————————————
+   层序走文档顺序（后写的盖先写的，兼容清单里的口径），不引入 z-index。
+   副本的尺寸全部照抄真页面那几条：容器圆角/内缩、卡间 $card-gap、pill 与胶囊的置底偏移，
+   差一个数就是盘里盘外错一位，比不切换还显眼。 */
+
+// 外壳的定位与裁剪由 store 逐帧下发（ghostDiscStyle：fixed + 直径 2r + border-radius 50% + overflow），
+// .home__ghost 这个类本身不写样式，留给 automator 按类名量盘（弦长/边缘宽度）。
+
+// 盒内偏移同样来自 store（ghostPageStyle：把视口尺寸盒的左上角挪到圆盘左上角）
+.home__ghost-page {
+  position: absolute;
+  @include page-root;
+  background-color: $color-bg-page;
+}
+
+.home__ghost-nav {
+  flex-shrink: 0;
+}
+
+// 与 .plan-list + .plan-list--flush-top 同口径：容器圆角裁切进出上下沿的卡
+.home__ghost-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0 $space-3;
+  width: calc(100% - #{$space-3 * 2});
+  border-radius: $radius-lg;
+  overflow: hidden;
+}
+
+// 被滚动量整体上移的那一段（inline transform 取自挂载时的 liveScrollTop 快照）。
+// 位移只写在这一层：靠改容器高度模拟滚动会把下方 pill 一起顶走。
+.home__ghost-flow {
+  min-height: 0;
+}
+
+// 首卡上沿的留白：与 .plan-list__top 同值，否则副本整列比真页面低一格
+.home__ghost-gap {
+  height: $card-gap;
+}
+
+.home__ghost-item {
+  padding: 0 0 $card-gap;
+}
+
+// 发布 pill 的置底带：与 .home__fab-bar 同算式，只是参照从视口换成副本那个视口盒
+.home__ghost-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  @include flex-center;
+  @include above-tabbar($space-3);
+}
+
+// 兜住宿主节点：BaseTabBar 传 pinned=false 后自己是 absolute，参照就是这个盒
+.home__ghost-tabbar {
+  display: block;
+}
+
+// 波期间的整页交互闸门：透明、铺满、吃掉这 0.85s 里的滚动与点击
+.home__ghost-shield {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
 }
 </style>
+
+<!--
+  撤盘帧整页 instant（根治「已结束卡先亮后灰」）。
+
+  撤盘帧由 theme store 的 rootStyle 在 .home 根下发 --d-wave-twd: 0s，@theme-wave 的
+  transition-duration 读此变量，子树所有承色节点（含已结束卡芯片/卡片/进度条）一并 0s 补间，
+  逐像素对齐圆盘副本目标色。
+  不用 `.a *` 通配（Skyline 下 `*` 选择器失效，实测压不住已结束卡），也不用「逐节点列
+  --instant」（列漏任一承色节点就闪）。CSS 变量按子树继承，任何新承色节点只要挂 @theme-wave
+  就自动吃 0s，不再需要枚举。
+-->

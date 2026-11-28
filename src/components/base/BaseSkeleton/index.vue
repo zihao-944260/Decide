@@ -257,9 +257,9 @@ function rowMod(index: number, tightFirst: boolean): Record<string, boolean> {
   width: 60%;
   background-image: linear-gradient(
     100deg,
-    rgba(255, 255, 255, 0) 20%,
-    rgba(255, 255, 255, 0.75) 50%,
-    rgba(255, 255, 255, 0) 80%
+    $color-skeleton-edge 20%,
+    $color-skeleton-hi 50%,
+    $color-skeleton-edge 80%
   );
   animation: base-skeleton-sweep 1600ms ease-in-out infinite;
 }

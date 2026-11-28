@@ -99,7 +99,7 @@ function onTap(): void {
 
 .base-button--secondary {
   background-color: $color-primary-light;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .base-button--danger {
@@ -109,7 +109,7 @@ function onTap(): void {
 
 .base-button--text {
   background-color: transparent;
-  color: $color-primary;
+  color: $color-primary-text;
   padding-left: $space-2;
   padding-right: $space-2;
 }

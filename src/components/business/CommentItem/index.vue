@@ -162,7 +162,7 @@ function onLongPress(): void {
 .comment-item__toggle {
   margin-top: $space-1;
   font-size: $font-sm;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .comment-item__toggle--hover {

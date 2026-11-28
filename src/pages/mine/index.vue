@@ -33,6 +33,7 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import BaseEmpty from '@/components/base/BaseEmpty/index.vue'
+import BaseModal from '@/components/base/BaseModal/index.vue'
 import BaseNavbar from '@/components/base/BaseNavbar/index.vue'
 import BaseTabBar from '@/components/base/BaseTabBar/index.vue'
 import PlanList from '@/components/business/PlanList/index.vue'
@@ -59,6 +60,8 @@ import type { PlanSummary } from '@/types/models'
 import type { SwipeAction } from '@/components/business/SwipeDelete/types'
 import { logger } from '@/utils/logger'
 import { truncate } from '@/utils/format'
+import BaseThemeTransition from '@/components/base/BaseThemeTransition/index.vue'
+import { useThemeStore, useThemeSweep } from '@/stores/theme'
 import {
   CONFIRM_LABELS,
   DETAIL_PAGE_URL,
@@ -73,8 +76,26 @@ import {
 
 const userStore = useUserStore()
 const planStore = usePlanStore()
+const theme = useThemeStore()
+// 主题波分组：头部（含数据卡）与列表各自成组，弹出层跟随提交时刻换色
+const sweepHead = useThemeSweep('.mine__head')
+const sweepList = useThemeSweep('.mine__list')
+
 const modal = useModal()
 const toast = useToast()
+const modalState = computed(() => modal.state.value)
+
+function onModalConfirm(): void {
+  modal.resolve(true)
+}
+
+function onModalCancel(): void {
+  modal.resolve(false)
+}
+
+function onModalVisible(visible: boolean): void {
+  if (!visible) modal.closeCustom()
+}
 
 const planListRef = ref<InstanceType<typeof PlanList> | null>(null)
 
@@ -445,15 +466,19 @@ function dropPlanEverywhere(planId: string): void {
 </script>
 
 <template>
-  <view class="mine">
-    <BaseNavbar class="mine__nav" title="我的" :backable="false" />
+  <page-meta
+    :background-color="theme.backgroundHex"
+    :background-text-style="theme.windowTextStyle"
+  />
+  <view class="mine" :style="theme.rootStyle">
+    <BaseNavbar class="mine__nav" title="我的" :backable="false" :theme-toggle="false" />
 
     <!--
       头部两块是滚动流**之外**的静态节点（理由见文件头 + README §1）。
       顺带一个好处：UserHeader 的编辑弹层（BasePopup，#78 起为 fixed 遮罩+面板，弃 page-container）
       不再嵌套在 scroll-view type="list" 里 —— 那个组合在兼容清单 §2.3 只做过首屏隔离测试。
     -->
-    <view class="mine__head">
+    <view class="mine__head" :style="sweepHead">
       <UserHeader @login="onLogin" @updated="onProfileUpdated" />
       <!-- 未登录：disabled 拦点击 + loading 画占位条（0 在未登录时是一句假话，见 StatCards README 口径 2） -->
       <!-- 唯一切换器：四张卡就是四个 filter，下面不再有一条 chip 重复表达同一件事 -->
@@ -472,6 +497,7 @@ function dropPlanEverywhere(planId: string): void {
       v-if="isLoggedIn"
       ref="planListRef"
       class="mine__list"
+      :style="sweepList"
       :fetcher="fetcher"
       :seed="seed"
       :on-page="onPage"
@@ -496,13 +522,27 @@ function dropPlanEverywhere(planId: string): void {
 
     <!-- 登出入口只挂在登录态：guest 态整页都是登录引导，无需登出 -->
     <view v-if="isLoggedIn" class="mine__logout">
-      <view class="mine__logout-btn" hover-class="mine__logout-btn--hover" @tap="onLogout">
-        <text class="mine__logout-text">退出登录</text>
+      <view class="mine__pill" hover-class="mine__pill--hover" @tap="onLogout">
+        <text class="mine__pill-text mine__pill-text--danger">退出登录</text>
       </view>
     </view>
 
     <!-- 底部导航：fixed 悬浮，不占这一列的空间；滚动到底的让位由 PlanList 在内容尾部垫（float-clearance） -->
     <BaseTabBar active="mine" />
+
+    <BaseModal
+      :visible="modalState.visible"
+      :title="modalState.title"
+      :content="modalState.content"
+      :confirm-text="modalState.confirmText"
+      :cancel-text="modalState.cancelText"
+      :danger="modalState.danger"
+      @update:visible="onModalVisible"
+      @confirm="onModalConfirm"
+      @cancel="onModalCancel"
+    />
+
+    <BaseThemeTransition />
   </view>
 </template>
 
@@ -521,6 +561,7 @@ function dropPlanEverywhere(planId: string): void {
 }
 
 .mine__head {
+  @include theme-wave;
   @include flex-column;
   flex-shrink: 0;
 }
@@ -556,12 +597,15 @@ function dropPlanEverywhere(planId: string): void {
   position: absolute;
   left: 0;
   right: 0;
-  @include flex-center;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: $space-2;
   @include above-tabbar($space-3);
 }
 
 // 紧凑 pill 按钮（非通栏色块）：白底 + 投影保证红字在任意列表内容上可读，四周透出列表
-.mine__logout-btn {
+.mine__pill {
   @include flex-center;
   min-height: $tap-min-height;
   padding: 0 $space-5;
@@ -571,13 +615,17 @@ function dropPlanEverywhere(planId: string): void {
   transition: opacity $duration-fast;
 }
 
-.mine__logout-btn--hover {
+.mine__pill--hover {
   opacity: 0.7;
 }
 
-.mine__logout-text {
+.mine__pill-text {
   font-size: $font-md;
   font-weight: $font-weight-medium;
-  color: $color-danger;
+  color: $color-text-2;
+}
+
+.mine__pill-text--danger {
+  color: $color-danger-text;
 }
 </style>

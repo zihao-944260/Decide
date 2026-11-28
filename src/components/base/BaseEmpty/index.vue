@@ -59,6 +59,7 @@ function onAction(): void {
 
 // 缺省「空文档」图形：真实节点 + 常规流叠出（Skyline 无伪元素，慎用绝对定位叠层）
 .base-empty__sheet {
+  @include theme-wave;
   @include flex-column;
   align-items: center;
   justify-content: center;
@@ -69,6 +70,7 @@ function onAction(): void {
 }
 
 .base-empty__line {
+  @include theme-wave;
   height: $space-1;
   background-color: $color-bg-card;
   border-radius: $radius-round;
@@ -84,6 +86,7 @@ function onAction(): void {
 }
 
 .base-empty__text {
+  @include theme-wave;
   margin-top: $space-3;
   text-align: center;
   font-size: $font-md;

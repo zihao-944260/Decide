@@ -1,12 +1,9 @@
+import { computed } from 'vue'
 import { useFeedbackStore, type DialogRequest } from '@/stores/feedback'
+import { useThemeStore } from '@/stores/theme'
 import { logger } from '@/utils/logger'
 
-/**
- * 二次确认。两种实现刻意分开：
- * - confirm()：原生 showModal，零渲染成本，绝大多数场景用它；
- * - confirmCustom()：翻 feedback store 的可见性，由页面渲染 agent A 的 BaseModal，
- *   只在需要自定义排版（危险操作 + 富内容）时使用。
- */
+/** 浅色保留原生弹窗，深色走页面内的 BaseModal，避免原生弹窗不跟随手动主题。 */
 
 export interface ConfirmOptions {
   title?: string
@@ -25,7 +22,6 @@ function nativeConfirm(options: ConfirmOptions): Promise<boolean> {
       success: (res) => resolve(Boolean(res.confirm)),
       fail: (err) => {
         logger.warn('useModal', 'showModal fail', err)
-        // 弹不出来就当用户取消：确认类操作宁可不执行，不能默认放行
         resolve(false)
       }
     })
@@ -34,11 +30,19 @@ function nativeConfirm(options: ConfirmOptions): Promise<boolean> {
 
 export function useModal() {
   const feedback = useFeedbackStore()
+  const theme = useThemeStore()
+  const confirm = (options: ConfirmOptions): Promise<boolean> =>
+    theme.applied === 'dark' ? feedback.openDialog(options) : nativeConfirm(options)
   return {
-    confirm: nativeConfirm,
-    alert: (content: string, title = '提示') =>
-      nativeConfirm({ title, content, cancelText: '知道了' }),
+    state: computed(() => feedback.dialog),
+    confirm,
+    alert: (content: string, title = '提示'): Promise<boolean> =>
+      confirm({ title, content, cancelText: '知道了' }),
     confirmCustom: (request: DialogRequest): Promise<boolean> => feedback.openDialog(request),
+    resolve: (confirmed: boolean): void => {
+      if (confirmed) feedback.confirmDialog()
+      else feedback.closeDialog()
+    },
     closeCustom: () => feedback.closeDialog()
   }
 }

@@ -99,3 +99,16 @@
 @mixin hairline-top {
   border-top: 1px solid $color-border;
 }
+
+// 主题波（深浅切换）的内容层补间：波扫到本分组之后，用一小段时长把底色 / 文字 / 描边过渡过去，
+// 避免「整块瞬间跳色」。分组自身的换色时刻由 stores/theme.ts 到点下发新主题变量决定，
+// 不依赖 transition-delay（spike 实测：delay 只在 duration 非 0 时才被理，且变量翻转与 delay 抢时序不稳）。
+// 注意：同一规则里若再写 transition 简写会盖掉这四条，混入后要放在简写之前。
+@mixin theme-wave {
+  transition-property: background-color, color, border-color;
+  // duration 走 CSS 变量（Skyline 实测支持 var 驱动 transition-duration）：默认 180ms，
+  // 撤盘帧由根容器下发 --d-wave-twd: 0s，子树所有承色节点（含已结束卡芯片/卡片）一并 0s，
+  // 不依赖「逐节点列 --instant」（列漏就闪），也不依赖 `.a *` 通配（Skyline 下 `*` 失效）。
+  transition-duration: var(--d-wave-twd, #{$duration-wave-blend});
+  transition-timing-function: linear;
+}

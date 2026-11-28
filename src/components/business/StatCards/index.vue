@@ -105,6 +105,7 @@ function onSelect(card: CardView): void {
 // 四卡等分；对称外边距代替 gap（结构伪类按不支持处理）。
 // 按 token 算：390/402pt 屏每列约 83~86px，四字标签（$font-xs）约 47px，放得下且不会留悬空列。
 .stat-cards__item {
+  @include theme-wave;
   @include flex-column;
   flex: 1;
   min-width: 0;
@@ -116,7 +117,11 @@ function onSelect(card: CardView): void {
   background-color: $color-bg-card;
   border-radius: $radius-md;
   box-shadow: $shadow-card;
-  transition: opacity $duration-fast;
+  // opacity 并入 theme-wave 属性列表，简写不能单独再写（会盖掉 theme-wave 那 4 条）
+  transition-property: background-color, color, border-color, opacity;
+  transition-duration:
+    $duration-wave-blend, $duration-wave-blend, $duration-wave-blend, $duration-fast;
+  transition-timing-function: linear linear linear ease;
 }
 
 .stat-cards__item--active {
@@ -139,7 +144,7 @@ function onSelect(card: CardView): void {
 }
 
 .stat-cards__value--active {
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .stat-cards__label {

@@ -144,7 +144,8 @@ function onMaskTouchMove(): void {}
 .base-popup__panel {
   @include flex-column;
   position: absolute;
-  background-color: $color-bg-card;
+  // 第 2 层表面：深色下必须比卡片亮一档，否则「卡片里的弹层」和卡片糊成一平面
+  background-color: $color-bg-sheet;
   transition:
     transform $duration-base,
     opacity $duration-base;

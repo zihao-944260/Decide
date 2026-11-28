@@ -1,3 +1,4 @@
+import { PALETTE, type ThemeName } from '@/styles/theme'
 export const PlanStatus = {
   Draft: 0,
   Ongoing: 1,
@@ -79,15 +80,27 @@ export const DeadlinePreset = [
 ] as const
 
 /**
- * 编辑器正文色板（§8.1 段落级 `color`）。色值在这里而不是组件里，是为了满足 §9.1-5「禁止硬编码色值」：
- * 工具栏（EditorToolbar）是这份色板唯一的**生产者**，blocks.color 是数据、由 ContentRenderer /
- * EditorTextBlock 原样写进内联 style，两边都不需要知道有几个色。
- * `value: ''` 是「跟随默认正文色」的复位项，写回块时删除 color 字段，不是第六种颜色。
- * 后三个值与 tokens.scss 的 $color-text-1 / $color-primary / $color-danger 一一对应，改一处要改两处。
+ * 编辑器正文色板（§8.1 段落级 `color`）：色板只在这一处定义，组件里一份都不许抄（§9.1-5）。
+ * blocks.color 是数据，由 ContentRenderer / EditorTextBlock 原样写进内联 style，
+ * 两边都不需要知道有几个色。空 token 是「跟随默认正文色」的复位项，写回块时删掉 color 字段。
  */
-export const TEXT_COLORS = [
-  { label: '默认', value: '' },
-  { label: '墨黑', value: '#1a1d24' },
-  { label: '主题蓝', value: '#2b6de8' },
-  { label: '强调红', value: '#e8544b' }
+const TEXT_COLOR_TOKENS = [
+  { label: '默认', token: '' },
+  { label: '墨黑', token: 'text-1' },
+  { label: '主题蓝', token: 'primary' },
+  { label: '强调红', token: 'danger' }
 ] as const
+
+export type TextColorEntry = { label: string; value: string }
+
+/**
+ * 按主题取出色板（技术方案 §6.4）。存令牌名而不是十六进制：深色下同一块色板要给的是
+ * 深底上够亮的三档，写死色值就等于给主题留了第二个真源。取的是「点下那一刻」的色值，
+ * 之后它作为块数据长期存在 —— 用户手选的正文色本来就不该随系统换肤漂移。
+ */
+export function textColors(theme: ThemeName): TextColorEntry[] {
+  return TEXT_COLOR_TOKENS.map(({ label, token }) => ({
+    label,
+    value: token ? PALETTE[theme][token] : ''
+  }))
+}

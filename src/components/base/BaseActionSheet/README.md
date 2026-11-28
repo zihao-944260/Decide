@@ -1,6 +1,6 @@
 # BaseActionSheet
 
-底部操作菜单（长按块操作等场景；详情页走原生 `uni.showActionSheet`，不渲染本组件）。基于 `BasePopup`（fixed 遮罩+面板，#78），受控组件。动作超过一屏时内部普通 `scroll-view :scroll-y="true"` 滚动（max-height 50vh；WebView 页 `type="list"` 触摸滚动失效，#73/#78 同根因）。
+底部操作菜单（长按块操作、深色模式下的详情评论菜单等场景）。基于 `BasePopup`（fixed 遮罩+面板，#78），受控组件。动作超过一屏时内部普通 `scroll-view :scroll-y="true"` 滚动（max-height 50vh；WebView 页 `type="list"` 触摸滚动失效，#73/#78 同根因）。Skyline 下 `scroll-view` 不按内容自动撑高，组件按动作数量与描述显式给高度。
 
 ## Props
 

@@ -133,6 +133,6 @@ function onLongPress(): void {
 }
 
 .editor-text-block__counter-text--full {
-  color: $color-danger;
+  color: $color-danger-text;
 }
 </style>

@@ -16,16 +16,20 @@
  * 3. **自己不 fixed**：吸底由页面完成（把本组件放在页面唯一 scroll-view 的兄弟节点上，
  *    详情页 CommentInput 就是这个接法）。组件只输出 markup。
  *
- * 色板只有 TEXT_COLORS 一个来源（constants/plan），组件内不写第二份色值；
+ * 色板由页面按当前主题喂进来（`textColors(theme.applied)`，真源在 constants/plan）：
+ * 组件既不自留一份色值，也不读主题 store —— 深色下这排色块是给深底用的，取值时刻必须是当前主题；
  * 段落级样式没有「选中部分加粗」这条路（兼容清单 §2.4：Skyline 取不到 textarea 选区）。
  */
 import { computed } from 'vue'
-import { TEXT_COLORS } from '@/constants/plan'
 import { ALIGNS, LEVELS } from '@/utils/blocks'
 import type { TextBlock } from '@/types/models'
 import type { Emits, Props } from './types'
 
-const props = withDefaults(defineProps<Props>(), { disabled: false, canRemove: false })
+const props = withDefaults(defineProps<Props>(), {
+  disabled: false,
+  canRemove: false,
+  colors: () => []
+})
 const emit = defineEmits<Emits>()
 
 /**
@@ -91,7 +95,7 @@ function swatchClass(value: string): string {
   if (!value) classes.push('editor-toolbar__swatch--reset')
   return classes.join(' ')
 }
-/** 色值全部来自 TEXT_COLORS（§9.1-5：组件内不出现字面色值）；'' 是复位项，交给 --reset 描边样式 */
+/** 色值全部来自页面喂的 colors（§9.1-5：组件内不出现字面色值）；'' 是复位项，交给 --reset 描边样式 */
 function swatchStyle(value: string): string {
   return value ? `background-color: ${value};` : ''
 }
@@ -149,11 +153,11 @@ function onRemove(): void {
       </view>
     </view>
 
-    <!-- 第二行：色板（TEXT_COLORS 唯一来源）+ 插入三类块 + 删除聚焦块 -->
+    <!-- 第二行：色板（页面按主题喂）+ 插入三类块 + 删除聚焦块 -->
     <view class="editor-toolbar__row">
       <view class="editor-toolbar__colors">
         <view
-          v-for="entry in TEXT_COLORS"
+          v-for="entry in colors"
           :key="`color-${entry.value}`"
           :class="dotClass(entry.value)"
           @tap="onColor(entry.value)"
@@ -224,7 +228,7 @@ function onRemove(): void {
 }
 
 .editor-toolbar__label--on {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-semibold;
 }
 
@@ -240,7 +244,7 @@ function onRemove(): void {
 }
 
 .editor-toolbar__glyph--on {
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 // 对齐图标：三条 4rpx 横条（Skyline 无伪元素、无 SVG），中条短一截

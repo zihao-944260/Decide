@@ -121,7 +121,7 @@ function onSelect(filter: MyFilter): void {
 }
 
 .filter-tabs__label--active {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-medium;
 }
 </style>

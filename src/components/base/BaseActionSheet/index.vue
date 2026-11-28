@@ -1,12 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import BasePopup from '../BasePopup/index.vue'
 import type { ActionSheetItem, Props, Emits } from './types'
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   title: '',
   cancelText: '取消'
 })
 const emit = defineEmits<Emits>()
+
+// Skyline 的 scroll-view 不会按内容自动撑高；显式高度同时决定可见条目与滚动上限。
+const scrollHeight = computed(() => {
+  const height = props.actions.reduce((sum, action) => sum + (action.desc ? 132 : 92), 0)
+  return `${height}rpx`
+})
 
 function onVisibleChange(value: boolean): void {
   emit('update:visible', value)
@@ -26,7 +33,11 @@ function onSelect(action: ActionSheetItem, index: number): void {
         <text class="base-action-sheet__title">{{ title }}</text>
       </view>
       <!-- WebView 页 type="list" 触摸滚动失效（#73/#78 同根因）；普通 scroll-view 必须显式 scroll-y -->
-      <scroll-view class="base-action-sheet__scroll" :scroll-y="true">
+      <scroll-view
+        class="base-action-sheet__scroll"
+        :style="{ height: scrollHeight }"
+        :scroll-y="true"
+      >
         <view
           v-for="(action, index) in actions"
           :key="action.key ?? index"
@@ -79,7 +90,7 @@ function onSelect(action: ActionSheetItem, index: number): void {
 
 .base-action-sheet__item {
   @include flex-column;
-  background-color: $color-bg-card;
+  background-color: $color-bg-sheet; // 第 2 层：面板不是卡片
 }
 
 .base-action-sheet__item--hover {
@@ -104,7 +115,7 @@ function onSelect(action: ActionSheetItem, index: number): void {
 }
 
 .base-action-sheet__item-text--danger {
-  color: $color-danger;
+  color: $color-danger-text;
 }
 
 .base-action-sheet__item-desc {
@@ -126,7 +137,7 @@ function onSelect(action: ActionSheetItem, index: number): void {
 .base-action-sheet__cancel {
   @include flex-center;
   min-height: $tap-min-height;
-  background-color: $color-bg-card;
+  background-color: $color-bg-sheet;
 }
 
 .base-action-sheet__cancel--hover {

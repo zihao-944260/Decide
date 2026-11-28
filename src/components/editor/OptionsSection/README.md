@@ -200,7 +200,7 @@ function commit(list: PlanOption[]): void {
 
 ## 待真机复核（模拟器过 ≠ 真机过）
 
-1. **`page-container` 菜单宿主 + 编辑器卡片长按**：详情页的长按菜单走的是 `uni.showActionSheet`（原生），本页走的是 `BaseActionSheet`（feedback store）。清单没验过「在 Skyline 编辑页里由子组件触发 store、由页面渲染 page-container」这条链路。**若页面没有渲染 `<BaseActionSheet>`，`open()` 的 Promise 永不 resolve，表现是「点⋯没反应且不报错」** —— 这是接线漏项，不是组件 bug，验收时先查页面有没有那个节点。
+1. **菜单宿主 + 编辑器卡片长按**：详情页长按菜单浅色走原生 `uni.showActionSheet`、深色走 `BaseActionSheet`；本页统一走 `BaseActionSheet`（feedback store）。清单没验过「在 Skyline 编辑页里由子组件触发 store、由页面渲染 page-container」这条链路。**若页面没有渲染 `<BaseActionSheet>`，`open()` 的 Promise 永不 resolve，表现是「点⋯没反应且不报错」** —— 这是接线漏项，不是组件 bug，验收时先查页面有没有那个节点。
 2. **选项卡内 `textarea` 聚焦时的键盘避让**：卡片在页面 `scroll-view type="list"` 里，`adjust-position` + `cursor-spacing` 实测可用（§2.4 是独立 spike 页），但**在虚拟列表内 + 底部还有 fixed 工具栏**的组合下没测过。关注：键盘收起后卡片位置是否复位、最后一个选项聚焦时会不会被工具栏盖住。
 3. **长按 `textarea` 会不会同时出系统文本菜单和我们的 ActionSheet**：卡片根节点挂 `@longpress`（与同轮 H1 的 `EditorTextBlock` 完全同一个形状），输入框在卡片里，长按输入框有概率两个菜单一起弹。兜底就是右侧「⋯」按钮，它不依赖长按；真机如果确认冲突，删掉根节点的 `@longpress` 即可，不动任何其他代码。
 4. **`uni.chooseMedia` 真机选图**（清单 §3.4 明确留真机）+ 上传失败重试。

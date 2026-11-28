@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useCountdown } from '@/composables'
+import { useThemeStore } from '@/stores/theme'
 import type { Props, Emits } from './types'
 
+const theme = useThemeStore()
 const props = withDefaults(defineProps<Props>(), {
   tone: 'text',
   size: 'sm',
@@ -51,7 +53,12 @@ const toneClass = computed(() => {
   return 'count-down--chip-normal'
 })
 
-const rootClass = computed(() => ['count-down', `count-down--${props.size}`, toneClass.value])
+const rootClass = computed(() => [
+  'count-down',
+  `count-down--${props.size}`,
+  toneClass.value,
+  { 'count-down--instant': theme.ghostInstant }
+])
 </script>
 
 <template>
@@ -74,19 +81,24 @@ const rootClass = computed(() => ['count-down', `count-down--${props.size}`, ton
   padding: 0;
 }
 
+// 切主题时整页靠 theme-wave（180ms）平滑换底色，chip 的 --d-fill 是浅/暗差最大的 token，
+// 不挂 wave 会在 commit 帧（波扫满 ~850ms）硬跳，周围都变暗了它还在亮色 —— 补一条让底色跟上渐变
 .count-down--chip-normal {
+  @include theme-wave;
   padding: $space-1 $space-2;
   background-color: $color-primary-light;
   border-radius: $radius-round;
 }
 
 .count-down--chip-danger {
+  @include theme-wave;
   padding: $space-1 $space-2;
   background-color: $color-danger-light;
   border-radius: $radius-round;
 }
 
 .count-down--chip-ended {
+  @include theme-wave;
   padding: $space-1 $space-2;
   background-color: $color-fill;
   border-radius: $radius-round;
@@ -105,6 +117,7 @@ const rootClass = computed(() => ['count-down', `count-down--${props.size}`, ton
 }
 
 .count-down__dot {
+  @include theme-wave;
   flex-shrink: 0;
   width: $space-1;
   height: $space-1;
@@ -128,6 +141,7 @@ const rootClass = computed(() => ['count-down', `count-down--${props.size}`, ton
 }
 
 .count-down__text {
+  @include theme-wave;
   font-size: inherit;
   line-height: $line-tight;
   white-space: nowrap;
@@ -140,11 +154,23 @@ const rootClass = computed(() => ['count-down', `count-down--${props.size}`, ton
 }
 
 .count-down__text--second {
-  color: $color-danger;
+  color: $color-danger-text;
   font-weight: $font-weight-medium;
 }
 
 .count-down__text--ended {
   color: $color-text-3;
+}
+
+// ghost 撤盘帧 instant 对齐：撤盘瞬间真页倒计时=盘内目标色，不露 180ms 补间中的旧色。 (chip bg 0s)
+// 必须把三档芯片底色（--chip-normal/danger/ended 的 background-color，都挂 theme-wave 180ms）也压 0s：
+// 撤盘帧若不清它，已结束芯片的 $color-fill 会从浅灰白慢慢补间到深灰 = "先亮后灰"（实测那张已结束卡）。
+.count-down--instant,
+.count-down--instant .count-down__dot,
+.count-down--instant .count-down__text,
+.count-down--instant.count-down--chip-normal,
+.count-down--instant.count-down--chip-danger,
+.count-down--instant.count-down--chip-ended {
+  transition-duration: 0s !important;
 }
 </style>

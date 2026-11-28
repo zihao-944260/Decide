@@ -49,8 +49,18 @@ const RADIUS_CSS: Record<NonNullable<Props['radius']>, string> = {
 }
 
 /** 容器级样式（引用块外框/分割线/图片圆角）；颜色一律 var() 桥接 tokens */
+const textColor = 'color:var(--cr-text-1);'
 const tagStyle = computed(() => ({
+  p: textColor,
+  h1: textColor,
+  h2: textColor,
+  h3: textColor,
+  h4: textColor,
+  h5: textColor,
+  h6: textColor,
+  li: textColor,
   blockquote:
+    textColor +
     'margin:0 0 16rpx;padding:16rpx 24rpx;background-color:var(--cr-fill);' +
     'border-left:4rpx solid var(--cr-primary);border-radius:8rpx;',
   hr: 'width:100%;margin:24rpx 0;border:none;border-top:2rpx solid var(--cr-border);',
@@ -76,6 +86,7 @@ function onImageTap(attrs: { src?: string }): void {
     <mp-html
       v-else
       :content="html"
+      container-style="color:var(--cr-text-1);"
       :tag-style="tagStyle"
       :lazy-load="lazy"
       :preview-img="false"
@@ -92,6 +103,7 @@ function onImageTap(attrs: { src?: string }): void {
   --cr-fill: #{$color-fill};
   --cr-primary: #{$color-primary};
   --cr-border: #{$color-border};
+  --cr-text-1: #{$color-text-1};
   --cr-text-3: #{$color-text-3};
 
   @include flex-column;

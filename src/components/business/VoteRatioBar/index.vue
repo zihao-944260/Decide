@@ -2,8 +2,11 @@
 import { computed } from 'vue'
 import { VoteType } from '@/constants/plan'
 import type { PlanOption } from '@/types/models'
-import { compactCount, ratioPercent } from '@/utils/format'
+import { compactCount, ratioPercent, textWidth } from '@/utils/format'
+import { useThemeStore } from '@/stores/theme'
 import type { Props } from './types'
+
+const theme = useThemeStore()
 
 const props = withDefaults(defineProps<Props>(), {
   showCount: true,
@@ -55,7 +58,11 @@ const segClass = computed(() =>
   props.animated ? 'vote-ratio-bar__seg' : 'vote-ratio-bar__seg vote-ratio-bar__seg--static'
 )
 
-const rootClass = computed(() => `vote-ratio-bar vote-ratio-bar--${props.size}`)
+const rootClass = computed(() => [
+  'vote-ratio-bar',
+  `vote-ratio-bar--${props.size}`,
+  { 'vote-ratio-bar--instant': theme.ghostInstant }
+])
 // 条高写在 track 自己身上（Skyline 禁后代选择器，不能靠父级 size 类往下压）
 const trackClass = computed(() => {
   const classes = ['vote-ratio-bar__track', `vote-ratio-bar__track--${props.size}`]
@@ -85,36 +92,69 @@ interface OptionRow {
   fillClass: string
   fillStyle: string
   percentClass: string
+  percentStyle: string
+  countStyle: string
 }
+
+/**
+ * 列宽 = 这一组里最长文案的格数 × CELL_PAD。格数用 textWidth（ASCII 0.5、CJK 1），
+ * 「100%」记 2.0 格、「1人」记 1.5 格。
+ *
+ * 余量不能按墨迹算：iPhone 17 实测「100%」墨迹 2.3em（50.5rpx / 22rpx 字号），
+ * 但排版还要吃字形边距，1.15（= 2.3em）时「100%」和人数直接贴成「100%1人」。
+ * 1.30 → 2.6em 留出 6.7rpx，是既不折行也不贴字的最紧一档。
+ */
+const CELL_PAD = 1.3
+const cellWidth = (text: string): string => `width: ${(textWidth(text) * CELL_PAD).toFixed(2)}em`
+const widest = (texts: string[]): string =>
+  texts.reduce((max, t) => (textWidth(t) > textWidth(max) ? t : max), texts[0])
 
 /**
  * 每选项一行的视图模型：类名在这里拼好，模板每个节点只挂自己那份平铺 class
  * （Skyline 禁后代选择器，高亮不能靠父行 --mine 往下压）。
+ *
+ * 名称、占比、人数三列定宽，轨道 flex: 1 才会每行等宽 —— 否则轨道宽 = 行宽 − 内容宽，
+ * 「八戒」那行就比「劳改猴」那行长出一截。定宽按「这一组里最长的那条文案」算（em），
+ * 既保证等宽，又不会像按最坏形态写死那样常年空着一截，进度条能拿到更多行宽。
  */
 const optionRows = computed<OptionRow[]>(() => {
   if (!optionMode.value || optionEmpty.value) return []
   const whole = optionTotal.value
-  return props.options.map((option: PlanOption) => {
+  const cells = props.options.map((option: PlanOption) => {
     const count = safeCount(option.count)
     const percent = Math.round(ratioPercent(count, whole) * 100)
+    return {
+      option,
+      percent,
+      percentText: `${percent}%`,
+      countText: `${compactCount(count)}人`
+    }
+  })
+  const pctWidth = cellWidth(widest(cells.map((row) => row.percentText)))
+  const countWidth = cellWidth(widest(cells.map((row) => row.countText)))
+  return cells.map(({ option, percent, countText }) => {
     const mine = option.id === props.myOption
     const fillNames = ['vote-ratio-bar__option-fill']
-    if (mine) fillNames.push('vote-ratio-bar__option-fill--mine')
+    const nameNames = ['vote-ratio-bar__option-name']
+    const percentNames = ['vote-ratio-bar__option-percent']
+    if (mine) {
+      fillNames.push('vote-ratio-bar__option-fill--mine')
+      nameNames.push('vote-ratio-bar__option-name--mine')
+      percentNames.push('vote-ratio-bar__option-percent--mine')
+    }
     if (!props.animated) fillNames.push('vote-ratio-bar__option-fill--static')
     return {
       id: option.id,
       name: option.name,
       percent,
-      countText: `${compactCount(count)}人`,
-      nameClass: mine
-        ? 'vote-ratio-bar__option-name vote-ratio-bar__option-name--mine'
-        : 'vote-ratio-bar__option-name',
+      countText,
+      nameClass: nameNames.join(' '),
       trackClass: `vote-ratio-bar__option-track vote-ratio-bar__option-track--${props.size}`,
       fillClass: fillNames.join(' '),
       fillStyle: `width: ${percent}%`,
-      percentClass: mine
-        ? 'vote-ratio-bar__option-percent vote-ratio-bar__option-percent--mine'
-        : 'vote-ratio-bar__option-percent'
+      percentClass: percentNames.join(' '),
+      percentStyle: pctWidth,
+      countStyle: countWidth
     }
   })
 })
@@ -128,8 +168,10 @@ const optionRows = computed<OptionRow[]>(() => {
         <view :class="row.trackClass">
           <view :class="row.fillClass" :style="row.fillStyle" />
         </view>
-        <text :class="row.percentClass">{{ row.percent }}%</text>
-        <text v-if="showCount" class="vote-ratio-bar__option-count">{{ row.countText }}</text>
+        <text :class="row.percentClass" :style="row.percentStyle">{{ row.percent }}%</text>
+        <text v-if="showCount" class="vote-ratio-bar__option-count" :style="row.countStyle">{{
+          row.countText
+        }}</text>
       </view>
     </view>
 
@@ -177,7 +219,29 @@ const optionRows = computed<OptionRow[]>(() => {
   width: 100%;
 }
 
+// ghost 撤盘帧 instant 对齐：撤盘瞬间真页进度条=盘内目标色，不露 180ms 补间旧色。
+// 只关承色三项；width（进度动画）不动——那是数据变化的动画，与主题撤盘无关。
+.vote-ratio-bar--instant .vote-ratio-bar__track,
+.vote-ratio-bar--instant .vote-ratio-bar__track--empty,
+.vote-ratio-bar--instant .vote-ratio-bar__seg,
+.vote-ratio-bar--instant .vote-ratio-bar__seg--static,
+.vote-ratio-bar--instant .vote-ratio-bar__mark,
+.vote-ratio-bar--instant .vote-ratio-bar__name,
+.vote-ratio-bar--instant .vote-ratio-bar__count,
+.vote-ratio-bar--instant .vote-ratio-bar__empty,
+.vote-ratio-bar--instant .vote-ratio-bar__option-track,
+.vote-ratio-bar--instant .vote-ratio-bar__option-name,
+.vote-ratio-bar--instant .vote-ratio-bar__option-fill,
+.vote-ratio-bar--instant .vote-ratio-bar__option-fill--static,
+.vote-ratio-bar--instant .vote-ratio-bar__option-percent,
+.vote-ratio-bar--instant .vote-ratio-bar__option-count {
+  transition-property: background-color, color, border-color;
+  transition-duration: 0s;
+  transition-timing-function: linear;
+}
+
 .vote-ratio-bar__track {
+  @include theme-wave;
   display: flex;
   flex-direction: row;
   width: 100%;
@@ -187,17 +251,26 @@ const optionRows = computed<OptionRow[]>(() => {
 }
 
 .vote-ratio-bar__track--empty {
+  @include theme-wave;
   background-color: $color-fill-deep;
 }
 
 .vote-ratio-bar__seg {
   height: 100%;
-  transition: width $duration-base ease-out;
+  // width 是进度条动画（$duration-base ease），theme-wave 三项走 180ms 线性；合并成一条 transition
+  transition:
+    width $duration-base ease-out,
+    background-color $duration-wave-blend linear,
+    color $duration-wave-blend linear,
+    border-color $duration-wave-blend linear;
 }
 
-// animated=false：同类名后置覆盖 transition；仍保持一个节点一个类名（工程约定，见兼容清单 §1.5 末尾）
+// animated=false：同类名后置覆盖 width 动画（保留 theme-wave 的底色渐变，只把 width 归 none 不可，整条简化）
 .vote-ratio-bar__seg--static {
-  transition: none;
+  transition:
+    background-color $duration-wave-blend linear,
+    color $duration-wave-blend linear,
+    border-color $duration-wave-blend linear;
 }
 
 .vote-ratio-bar__seg--agree {
@@ -222,6 +295,7 @@ const optionRows = computed<OptionRow[]>(() => {
 
 // 我的票标记：真实节点小方块（Skyline 无伪元素）
 .vote-ratio-bar__mark {
+  @include theme-wave;
   flex-shrink: 0;
   width: $space-1;
   height: $space-1;
@@ -238,6 +312,7 @@ const optionRows = computed<OptionRow[]>(() => {
 }
 
 .vote-ratio-bar__name {
+  @include theme-wave;
   flex-shrink: 0;
   margin-right: $space-1;
   color: $color-text-2;
@@ -253,20 +328,22 @@ const optionRows = computed<OptionRow[]>(() => {
 }
 
 .vote-ratio-bar__percent--agree {
-  color: $color-agree;
+  color: $color-agree-text;
 }
 
 .vote-ratio-bar__percent--disagree {
-  color: $color-disagree;
+  color: $color-disagree-text;
 }
 
 .vote-ratio-bar__count {
+  @include theme-wave;
   flex-shrink: 0;
   margin-left: $space-1;
   color: $color-text-3;
 }
 
 .vote-ratio-bar__empty {
+  @include theme-wave;
   margin-top: $space-1;
   color: $color-text-3;
   text-align: center;
@@ -311,21 +388,27 @@ const optionRows = computed<OptionRow[]>(() => {
   margin-bottom: $space-1;
 }
 
-// 名称上限 20 字（Limit.OPTION_NAME_MAX），行内放不下就单行 ellipsis，绝不挤掉进度条
+// 三列定宽，轨道 flex: 1 才能每行等宽。文字固定 $font-xs（不跟 size 走：size 只管条高，
+// 详情页 30rpx 的正文号会把三列一起撑宽），列宽一律用 em 表达：CJK 字宽 = 1em，
+// 格数就是字数，字号一变列宽自动跟着收。
+// 名称列 3 字（上限 20 字，超出单行 ellipsis）；占比 / 人数两列由脚本按最长文案算格数。
 .vote-ratio-bar__option-name {
   @include ellipsis-1;
+  @include theme-wave;
   flex-shrink: 0;
-  max-width: $space-5 * 5;
+  width: 3em;
   margin-right: $space-2;
+  font-size: $font-xs;
   color: $color-text-2;
 }
 
 .vote-ratio-bar__option-name--mine {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-semibold;
 }
 
 .vote-ratio-bar__option-track {
+  @include theme-wave;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -349,7 +432,12 @@ const optionRows = computed<OptionRow[]>(() => {
   height: 100%;
   background-color: $color-fill-deep;
   border-radius: $radius-round;
-  transition: width $duration-base ease-out;
+  // width 进度动画 + 底色/文字 theme-wave 渐变，合并成一条
+  transition:
+    width $duration-base ease-out,
+    background-color $duration-wave-blend linear,
+    color $duration-wave-blend linear,
+    border-color $duration-wave-blend linear;
 }
 
 .vote-ratio-bar__option-fill--mine {
@@ -357,23 +445,35 @@ const optionRows = computed<OptionRow[]>(() => {
 }
 
 .vote-ratio-bar__option-fill--static {
-  transition: none;
+  transition:
+    background-color $duration-wave-blend linear,
+    color $duration-wave-blend linear,
+    border-color $duration-wave-blend linear;
 }
 
+// 占比列左对齐：数字贴着进度条起笔，右对齐会把这段间距让给列框余量，读起来就是「右侧空一大块」。
+// 宽度来自行内 style（脚本算的 em 格数）
 .vote-ratio-bar__option-percent {
+  @include theme-wave;
   flex-shrink: 0;
   margin-left: $space-2;
+  font-size: $font-xs;
   color: $color-text-3;
+  white-space: nowrap;
 }
 
 .vote-ratio-bar__option-percent--mine {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-semibold;
 }
 
+// 人数列宽度同样来自行内 style；nowrap 保证极端文案也不会把「人」折到第二行
 .vote-ratio-bar__option-count {
+  @include theme-wave;
   flex-shrink: 0;
   margin-left: $space-1;
+  font-size: $font-xs;
   color: $color-text-3;
+  white-space: nowrap;
 }
 </style>

@@ -79,7 +79,7 @@ function onTap(): void {
 }
 
 .base-load-more__text--error {
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 // 装饰短线：真实节点（Skyline 无伪元素）

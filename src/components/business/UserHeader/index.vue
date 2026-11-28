@@ -251,6 +251,7 @@ async function save(): Promise<void> {
 
 <style lang="scss" scoped>
 .user-header {
+  @include theme-wave;
   @include flex-column;
   padding: $space-3;
   background-color: $color-bg-card;
@@ -289,7 +290,7 @@ async function save(): Promise<void> {
 .user-header__login {
   font-size: $font-lg;
   font-weight: $font-weight-medium;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .user-header__desc {
@@ -306,7 +307,7 @@ async function save(): Promise<void> {
 
 .user-header__edit-text {
   font-size: $font-sm;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .user-header__form {
@@ -363,7 +364,8 @@ async function save(): Promise<void> {
   padding: 0 $space-2;
   font-size: $font-md;
   color: $color-text-1;
-  background-color: $color-fill;
+  // 面板内的凸起输入框：第 3 层，比 sheet 再亮一档
+  background-color: $color-bg-raised;
   border-radius: $radius-md;
 }
 

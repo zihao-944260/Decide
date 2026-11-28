@@ -14,7 +14,9 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import BaseActionSheet from '@/components/base/BaseActionSheet/index.vue'
 import BaseButton from '@/components/base/BaseButton/index.vue'
 import BaseEmpty from '@/components/base/BaseEmpty/index.vue'
+import BaseModal from '@/components/base/BaseModal/index.vue'
 import BaseNavbar from '@/components/base/BaseNavbar/index.vue'
+import BaseThemeTransition from '@/components/base/BaseThemeTransition/index.vue'
 import BaseSkeleton from '@/components/base/BaseSkeleton/index.vue'
 import DeadlinePicker from '@/components/editor/DeadlinePicker/index.vue'
 import OptionsSection from '@/components/editor/OptionsSection/index.vue'
@@ -41,6 +43,7 @@ import {
   useModal,
   type FormRules
 } from '@/composables'
+import { useThemeStore, useThemeSweep } from '@/stores/theme'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 import type { PlanWritePayload } from '@/types/cloud'
@@ -191,11 +194,17 @@ const gateProblem = computed<string>(() => {
 const canSubmit = computed(() => ready.value && !submitting.value && gateProblem.value === '')
 
 const sheetState = computed(() => sheet.state.value)
+const modalState = computed(() => modal.state.value)
 const deadlineValue = computed(() => model.value.deadline)
 
 /** 弹层打开期间锁住文档滚动（#78 防穿透）：弹层内两列 scroll-view 不受影响 */
+const theme = useThemeStore()
+// 主题波分组：表单卡与置底提交条（本页是 webview 渲染 + 文档级滚动，原点要做滚动偏移）
+const sweepCard = useThemeSweep('.plan-edit__card')
+const sweepFooter = useThemeSweep('.plan-edit__footer')
+
 const pageLockStyle = computed(() =>
-  pickerOpen.value || sheetState.value.visible ? 'overflow:hidden;' : ''
+  pickerOpen.value || sheetState.value.visible || modalState.value.visible ? 'overflow:hidden;' : ''
 )
 
 function onPickerSheet(open: boolean): void {
@@ -230,7 +239,6 @@ async function enterAsNew(): Promise<void> {
     title: '发现未发布的草稿',
     content: '上次写到一半的内容已经恢复了。要从空白重新开始吗？',
     confirmText: '继续编辑',
-    // 微信 showModal 的 cancelText 上限 4 个汉字：超字会 fail，而 fail 被当「取消」→ 静默丢草稿
     cancelText: '空白开始'
   })
   if (!keep) discardDraft()
@@ -511,7 +519,7 @@ function tbClass(name: string, value?: string): string {
 }
 
 function alignIcon(value: string): string {
-  return `/static/editor/align-${value}${isOn('align', value) ? '-on' : ''}.png`
+  return theme.asset(`/static/editor/align-${value}${isOn('align', value) ? '-on' : ''}.png`)
 }
 
 async function clearEditor(): Promise<void> {
@@ -618,6 +626,18 @@ function onSheetCancel(): void {
 
 function onSheetVisible(value: boolean): void {
   if (!value) sheet.close()
+}
+
+function onModalConfirm(): void {
+  modal.resolve(true)
+}
+
+function onModalCancel(): void {
+  modal.resolve(false)
+}
+
+function onModalVisible(value: boolean): void {
+  if (!value) modal.closeCustom()
 }
 
 /* ------------------------------------------------------------------ 截止 / 选项 */
@@ -743,9 +763,20 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
 
 <template>
   <!-- page-meta 必须是模板首节点：弹层打开时锁文档滚动（#78 防穿透） -->
-  <page-meta :page-style="pageLockStyle" />
-  <view class="plan-edit">
-    <BaseNavbar :title="navTitle" :guard-back="true" fixed @back="onNavBack" />
+  <page-meta
+    :page-style="pageLockStyle"
+    :background-color="theme.backgroundHex"
+    :background-text-style="theme.windowTextStyle"
+  />
+  <view class="plan-edit" :style="theme.rootStyle">
+    <!-- 写作途中不换肤：转场圆盘会盖住输入区，且编辑态换色板没有意义 -->
+    <BaseNavbar
+      :title="navTitle"
+      :guard-back="true"
+      :theme-toggle="false"
+      fixed
+      @back="onNavBack"
+    />
     <view class="plan-edit__nav-space" :style="navSpaceStyle" />
 
     <view class="plan-edit__flow">
@@ -762,7 +793,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
       </view>
 
       <!-- 标题 / 创建人 / 详情 同卡三段；详情 = 单一原生富文本编辑面 -->
-      <view v-if="ready" class="plan-edit__card">
+      <view v-if="ready" class="plan-edit__card" :style="sweepCard">
         <view class="plan-edit__section-head">
           <text class="plan-edit__section-title">标题</text>
           <text
@@ -849,10 +880,18 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
           </view>
           <view class="plan-edit__tb-row">
             <view class="plan-edit__tb-item" data-action="undo" @touchend.stop="onFormatTap">
-              <image class="plan-edit__tb-icon" src="/static/editor/undo.png" mode="aspectFit" />
+              <image
+                class="plan-edit__tb-icon"
+                :src="theme.asset('/static/editor/undo.png')"
+                mode="aspectFit"
+              />
             </view>
             <view class="plan-edit__tb-item" data-action="redo" @touchend.stop="onFormatTap">
-              <image class="plan-edit__tb-icon" src="/static/editor/redo.png" mode="aspectFit" />
+              <image
+                class="plan-edit__tb-icon"
+                :src="theme.asset('/static/editor/redo.png')"
+                mode="aspectFit"
+              />
             </view>
             <view
               class="plan-edit__tb-item"
@@ -862,7 +901,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
             >
               <image
                 class="plan-edit__tb-icon"
-                src="/static/editor/indent-out.png"
+                :src="theme.asset('/static/editor/indent-out.png')"
                 mode="aspectFit"
               />
             </view>
@@ -874,7 +913,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
             >
               <image
                 class="plan-edit__tb-icon"
-                src="/static/editor/indent-in.png"
+                :src="theme.asset('/static/editor/indent-in.png')"
                 mode="aspectFit"
               />
             </view>
@@ -886,10 +925,18 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
               ><text class="plan-edit__tb-h1">H1</text></view
             >
             <view class="plan-edit__tb-item" data-action="image" @touchend.stop="onFormatTap">
-              <image class="plan-edit__tb-icon" src="/static/editor/image.png" mode="aspectFit" />
+              <image
+                class="plan-edit__tb-icon"
+                :src="theme.asset('/static/editor/image.png')"
+                mode="aspectFit"
+              />
             </view>
             <view class="plan-edit__tb-item" data-action="trash" @touchend.stop="onFormatTap">
-              <image class="plan-edit__tb-icon" src="/static/editor/trash.png" mode="aspectFit" />
+              <image
+                class="plan-edit__tb-icon"
+                :src="theme.asset('/static/editor/trash.png')"
+                mode="aspectFit"
+              />
             </view>
           </view>
         </view>
@@ -942,7 +989,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
       </view>
 
       <!-- 发布按钮置底（用户裁定 2026-11-13）：导航栏只留居中标题 -->
-      <view class="plan-edit__footer">
+      <view class="plan-edit__footer" :style="sweepFooter">
         <BaseButton
           type="primary"
           size="lg"
@@ -956,6 +1003,17 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
       </view>
     </view>
 
+    <BaseModal
+      :visible="modalState.visible"
+      :title="modalState.title"
+      :content="modalState.content"
+      :confirm-text="modalState.confirmText"
+      :cancel-text="modalState.cancelText"
+      :danger="modalState.danger"
+      @update:visible="onModalVisible"
+      @confirm="onModalConfirm"
+      @cancel="onModalCancel"
+    />
     <BaseActionSheet
       :visible="sheetState.visible"
       :title="sheetState.title"
@@ -964,6 +1022,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
       @select="onSheetSelect"
       @cancel="onSheetCancel"
     />
+    <BaseThemeTransition />
   </view>
 </template>
 
@@ -983,6 +1042,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
 }
 
 .plan-edit__card {
+  @include theme-wave;
   @include card;
   margin: $card-gap $space-3 0;
   padding: $space-3;
@@ -1039,7 +1099,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
 }
 
 .plan-edit__counter--full {
-  color: $color-danger;
+  color: $color-danger-text;
 }
 
 .plan-edit__title {
@@ -1069,7 +1129,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
   width: 100%;
   margin-top: $space-1;
   font-size: $font-xs;
-  color: $color-danger;
+  color: $color-danger-text;
 }
 
 .plan-edit__error--inset {
@@ -1161,7 +1221,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
 }
 
 .plan-edit__tb-item--on {
-  color: $color-primary;
+  color: $color-primary-text;
   background-color: $color-bg-card;
 }
 
@@ -1191,6 +1251,7 @@ const toolbarDisabled = computed(() => submitting.value || !ready.value)
 // 底栏透明之后，那条细线就成了浮在内容上的一道孤线，不再分隔任何东西。
 // 按钮保持主色实心：它是这一层唯一的前景，透明的是「栏」，不是「按钮」。
 .plan-edit__footer {
+  @include theme-wave;
   width: 100%;
   padding: $space-2 $space-3;
   @include safe-area-bottom($space-2);

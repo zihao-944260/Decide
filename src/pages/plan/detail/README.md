@@ -93,7 +93,7 @@ view.plan-detail                        ← @include page-root（页面本身不
 2. `@scrolltolower` 是否真的调到 `loadMore()`：评论 > 20 条（`Limit.COMMENT_PAGE_SIZE`）时滚到底应加载下一页。
 3. `scroll-into-view="planDetailTail"`：发表成功后是否滚到最后一条（兼容清单只实测过跳列表项，没测过跳尾部锚点）。
 4. 键盘弹起时最后一条评论不被输入条遮住（尾部锚点静态高 = `$space-5 + $tap-min-height`，是按吸底条量级估的，真机可能要调）；收起后是否复位。
-5. `uni.showActionSheet`（长按评论）在 Skyline 下的表现 —— 兼容清单未覆盖原生弹窗；这也是本页不用 `BaseActionSheet` 的原因，见 §6 第 1 条。
+5. 评论长按菜单：浅色走原生 `uni.showActionSheet`，深色走本页 `<BaseActionSheet>`；删除确认同理由 `<BaseModal>` 接管。
 6. 分享卡片图：`imageUrl` 给的是云存储 `fileID`（`cloud://`），取不到时微信会退回页面截图，需真机确认可接受。
 7. `<image src="cloud://…">` 与 `uni.previewImage({urls:[fileID]})` 在真机是否直接可图（§8.2 已标为待复核）。
 8. **半屏评论编辑层（draggable-sheet）**：① 内容超 4 行出现展开按钮、点击拉起半屏；② 上下拖拽/吸附手感；

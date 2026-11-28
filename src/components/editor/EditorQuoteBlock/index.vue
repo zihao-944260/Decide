@@ -121,6 +121,6 @@ function onLongPress(): void {
 }
 
 .editor-quote-block__counter-text--full {
-  color: $color-danger;
+  color: $color-danger-text;
 }
 </style>

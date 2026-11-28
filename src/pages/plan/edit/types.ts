@@ -50,13 +50,12 @@ export function createEditModel(): EditModel {
  */
 
 /**
- * 退出三选一的菜单项。`uni.showActionSheet` 只有 itemList，**取消键天然就是第三项「继续编辑」**，
- * 所以这里只列两项（`useModal.confirm` 只能表达两项，凑不出 §8.1 要求的三态，详见 README「退出确认」）。
+ * 退出三态菜单的前两项；第三态「继续编辑」由 BaseActionSheet 的取消键表达。
  * 下标含义被 `EXIT_SAVE_AND_LEAVE` / `EXIT_DISCARD` 绑死，别在页面里裸写 0 / 1。
  */
 export const EXIT_ITEMS = ['保存草稿并离开', '放弃这次改动'] as const
 
-/** iOS 上 native ActionSheet 的标题；Android/微信实现会忽略它，不影响功能 */
+/** 深色自定义菜单标题；浅色原生 ActionSheet 会按平台规则决定是否展示。 */
 export const EXIT_ALERT = '这次改动还没有发布'
 
 /** `EXIT_ITEMS` 的下标。数组顺序改了这里必须跟着改，两处都在同一份文件里就是为了这个 */

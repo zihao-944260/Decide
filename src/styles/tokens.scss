@@ -1,25 +1,42 @@
 // Design Token —— 全局唯一色板/间距/圆角/字号来源
 // 规范见 技术方案.md §9.1：组件内禁止硬编码色值与尺寸
+//
+// 颜色标量已改为 CSS 变量的别名（深色模式技术方案 §4）：组件里的 $color-* 引用一个都不用动，
+// 变量由页面根节点的 :style 注入（唯一有效通道，page-style 在本环境不继承，见 §2 实测）。
+// fallback 一律取浅色值 —— 变量缺失时退化成现有视觉，而不是黑屏。
+// 色值真源是 src/styles/theme.ts，两处键集合对账由 scripts/check-theme.mjs 断言。
 
 // 品牌色
-$color-primary: #2b6de8;
-$color-primary-light: #eaf1fe;
-$color-danger: #e8544b;
-$color-danger-light: #fdeceb;
+$color-primary: var(--d-primary, #2b6de8);
+$color-primary-light: var(--d-primary-light, #eaf1fe);
+// *-text：强调色**只用于文字**的那一档（图形/实底仍用 $color-primary）
+$color-primary-text: var(--d-primary-text, #2b6de8);
+$color-danger: var(--d-danger, #e8544b);
+$color-danger-text: var(--d-danger-text, #e8544b);
+$color-danger-light: var(--d-danger-light, #fdeceb);
 
 // 语义色：赞同 / 反对
-$color-agree: #2bb673;
-$color-disagree: #e8544b;
+$color-agree: var(--d-agree, #2bb673);
+$color-agree-text: var(--d-agree-text, #2bb673);
+$color-agree-light: var(--d-agree-light, #e9f7f0);
+$color-disagree: var(--d-disagree, #e8544b);
+$color-disagree-text: var(--d-disagree-text, #e8544b);
 
 // 中性色
-$color-text-1: #1a1d24;
-$color-text-2: #52586a;
-$color-text-3: #8a8f99;
-$color-text-inverse: #ffffff;
-$color-border: #ebedf2;
-$color-bg-page: #f5f6f8;
-$color-bg-card: #ffffff;
-$color-mask: rgba(0, 0, 0, 0.45);
+$color-text-1: var(--d-text-1, #1a1d24);
+$color-text-2: var(--d-text-2, #52586a);
+$color-text-3: var(--d-text-3, #8a8f99);
+$color-text-inverse: var(--d-text-inverse, #ffffff);
+$color-border: var(--d-border, #ebedf2);
+$color-bg-page: var(--d-bg-page, #f5f6f8);
+$color-bg-card: var(--d-bg-card, #ffffff);
+// 半屏面板 / 弹窗（第 2 层）与面板内凸起项（第 3 层）：深色下比卡片更亮，
+// 浅色下沿用卡片值（分层模型见技术方案 §5.1 / §6.1）
+$color-bg-sheet: var(--d-bg-sheet, #ffffff);
+$color-bg-raised: var(--d-bg-raised, #ffffff);
+$color-navbar: var(--d-navbar, #ffffff);
+$color-tabbar: var(--d-tabbar, #ffffff);
+$color-mask: var(--d-mask, rgba(0, 0, 0, 0.45));
 
 // 间距（8 的倍数体系）
 $space-1: 8rpx;
@@ -62,10 +79,17 @@ $font-weight-medium: 500;
 $font-weight-semibold: 600;
 
 // 填充与特殊背景
-$color-fill: #f2f3f5; // 骨架屏 / 图片占位
-$color-fill-light: #f7f8fa; // 编辑器工具栏浅底（比 fill 更浅一档）
-$color-fill-deep: #e6e8ec;
-$color-toast-bg: rgba(0, 0, 0, 0.75);
+$color-fill: var(--d-fill, #f2f3f5); // 骨架屏 / 图片占位
+$color-fill-light: var(--d-fill-light, #f7f8fa); // 编辑器工具栏浅底（比 fill 更浅一档）
+$color-fill-deep: var(--d-fill-deep, #e6e8ec);
+$color-toast-bg: var(--d-toast-bg, rgba(0, 0, 0, 0.75));
+// 骨架屏底色与扫光：深色下白扫光会闪成亮条（观感像 bug），扫光强度另给一档
+$color-skeleton: var(--d-skeleton, #f2f3f5);
+$color-skeleton-hi: var(--d-skeleton-hi, rgba(255, 255, 255, 0.75));
+// 扫光带两端的全透明 stop：中心点换档时两端跟着走同一色相，渐变不会在深色下裂出一道灰边
+$color-skeleton-edge: var(--d-skeleton-edge, rgba(255, 255, 255, 0));
+// 白底图片压暗层（浅色透明 = 不压；深色叠 15% 黑，技术方案 §6.3）
+$color-img-scrim: var(--d-img-scrim, rgba(0, 0, 0, 0));
 
 // 底部悬浮胶囊导航（BaseTabBar）。
 // $tabbar-band 是「胶囊占掉的底部带（不含安全区）」的唯一来源：首页发布浮层与我的页退出登录浮层
@@ -92,13 +116,15 @@ $tabbar-icon-size: 44rpx;
 $tabbar-pill-inset: 22rpx;
 
 // 阴影
-$shadow-card: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
-$shadow-popup: 0 -4rpx 24rpx rgba(0, 0, 0, 0.06);
+$shadow-card: var(--d-shadow-card, 0 4rpx 16rpx rgba(0, 0, 0, 0.04));
+$shadow-popup: var(--d-shadow-popup, 0 -4rpx 24rpx rgba(0, 0, 0, 0.06));
 // 悬浮胶囊：导航去掉底色之后，胶囊与列表之间只剩这一层阴影，所以给到两层（贴合的近影 + 散开的远影）
 // 才浮得住。Skyline 是否吃多段 box-shadow 见兼容清单 §2.2 实测行 —— 若整条被丢弃，胶囊会完全没有阴影。
-$shadow-tabbar:
+$shadow-tabbar: var(
+  --d-shadow-tabbar,
   0 2rpx 6rpx rgba(26, 29, 36, 0.06),
-  0 12rpx 32rpx rgba(26, 29, 36, 0.2);
+  0 12rpx 32rpx rgba(26, 29, 36, 0.2)
+);
 
 // 动效时长（Skyline 实测仅 CSS transition/animation 可用，见兼容清单 §2.5）
 $duration-fast: 150ms;
@@ -108,6 +134,13 @@ $duration-slow: 350ms;
 // bezier 第二控制点 >1 → 收尾带过冲，但峰值只到 1.02：跳两格（首页↔我的）位移 2 槽，
 // 溢出也就 5px 左右，落在 $tabbar-pill-inset 预算内。再往上抬就是「冲出导航」那条线。
 $duration-tabbar-slide: 500ms;
+// 深色/浅色主题波（theme wave）的扫过时长。与 stores/theme.ts 的 WAVE_MS 同值：
+// 这里给内容层的过渡用，那里给 JS 定时器与渐变步进用，改一处必须改两处。
+$duration-wave: 850ms;
+// 波峰后渐变退场留白：波半径扫满视口时内容层还在收尾，先留着垫住，再淡出
+$duration-wave-tail: 240ms;
+// 内容层换色本身的补间时长（分组被波扫到之后用这么长把颜色 blend 过去）
+$duration-wave-blend: 180ms;
 $ease-tabbar-spring: cubic-bezier(0.3, 1.25, 0.6, 1);
 
 // 层级

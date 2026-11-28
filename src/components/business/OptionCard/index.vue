@@ -134,7 +134,7 @@ function onTap(): void {
 }
 
 .option-card__name--selected {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-semibold;
 }
 
@@ -142,7 +142,7 @@ function onTap(): void {
   flex-shrink: 0;
   margin-left: $space-2;
   font-size: $font-xs;
-  color: $color-primary;
+  color: $color-primary-text;
 }
 
 .option-card__media {

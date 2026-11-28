@@ -146,8 +146,7 @@ function onSheetCancel(): void {
 `EditorToolbar` 是 H2 的组件，上面只绑它的两个 required props（值来自 `useEditor`，不来自本容器），
 事件接线以 H2 README 为准——**这条「聚焦块 → 工具栏」的线不经过 EditorBlockList**：
 容器只把 `@focus`/`@blur` 交给页面，页面写进 `editor.focusId`，工具栏读的是 `editor.activeStyle`。
-不需要 disabled 态时也可以省掉 `<BaseActionSheet>`，改用 `sheet.openNative(['上移','下移','删除'])`
-——详情页 T3.11 就是走的这条（native 版没有 disabled 语义，块排序要用得上就得换 `open()`）。
+`sheet.openNative(['上移','下移','删除'])` 只是兼容入口：浅色走原生菜单，深色仍要求页面渲染 `<BaseActionSheet>`，否则 Promise 不会 resolve。需要 disabled 语义或统一外观时直接用 `open()`。
 
 ## Props（逐字抄自 ./types.ts）
 

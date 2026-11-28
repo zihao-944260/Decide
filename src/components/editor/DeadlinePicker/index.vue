@@ -389,7 +389,7 @@ function confirm(): void {
 }
 
 .deadline-picker__chip-text--active {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-medium;
 }
 
@@ -431,7 +431,7 @@ function confirm(): void {
 }
 
 .deadline-picker__bar-btn-text--confirm {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-medium;
 }
 
@@ -495,7 +495,7 @@ function confirm(): void {
 
 // 选中色不用后代选择器（规范按「Skyline 不支持」执行，兼容清单 §1.5），改成子节点自己挂修饰类
 .deadline-picker__cell-main--active {
-  color: $color-primary;
+  color: $color-primary-text;
   font-weight: $font-weight-semibold;
 }
 
@@ -506,6 +506,6 @@ function confirm(): void {
 }
 
 .deadline-picker__cell-sub--active {
-  color: $color-primary;
+  color: $color-primary-text;
 }
 </style>
