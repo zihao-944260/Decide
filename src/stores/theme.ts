@@ -23,6 +23,12 @@ const STEP_MS = 33
 /** 撤盘(commit)比波扫满早多少：撤盘那一刻圆盘刚好铺满，留一点收尾余量 */
 const COMMIT_LEAD = 40
 /**
+ * 撤盘(commit)与 clearWave 之间的间隔：同一 setData 里撤盘+翻色渲染成「先撤盘、下一帧才翻色」，
+ * 撤盘那一瞬真页卡片背景还是旧主题 var(--d-bg-card)，出现「先亮后灰」的跳变（实测 74.8→34.0）。
+ * 所以撤盘后给一帧时间让翻色落地，再清 wave 状态。
+ */
+const COMMIT_TO_CLEAR = 66
+/**
  * 波锋软边宽度（px）。参考视频逐像素实测是**硬边**（亮度 189→21 落在 1px 内，三行都是 1–3px），
  * 不是宽羽化；这里只留一点抗锯齿余量，免得半径每 STEP_MS 跳一档时边缘出现锯齿。
  */
@@ -77,6 +83,8 @@ export const useThemeStore = defineStore('theme', () => {
   const waveRadius = ref(0)
   const waveX = ref(0)
   const waveY = ref(0)
+  /** ghost 路径由原生 theme-wave 组件驱动；这里只保存起波时的目标半径 */
+  const waveTargetRadius = ref(0)
   /** 分组 id → 该分组是否已被波扫到（扫到即下发目标主题变量） */
   const swept = reactive<Record<number, boolean>>({})
   /**
@@ -98,6 +106,7 @@ export const useThemeStore = defineStore('theme', () => {
   let groupSeq = 0
   let waveTimers: ReturnType<typeof setTimeout>[] = []
   let waveStep: ReturnType<typeof setInterval> | null = null
+  let ghostDoneTimer: ReturnType<typeof setTimeout> | null = null
   /** 分组 id → 该分组的换色定时器（矩形缓存可能过期，量准后要重排） */
   const flipTimers = new Map<number, ReturnType<typeof setTimeout>>()
   /** 最近一次读到的滚动偏移：波浪第一帧就按它排延迟，随后用实测值校正 */
@@ -201,26 +210,6 @@ export const useThemeStore = defineStore('theme', () => {
 
   const ghostVisible = computed(() => ghostOn.value)
 
-  /** 圆盘外壳：直径 2r、圆心钉在开关上，裁剪靠 border-radius + overflow */
-  const ghostDiscStyle = computed(() => {
-    if (!ghostVisible.value) return ''
-    const r = waveRadius.value
-    return (
-      `position: fixed; left: ${waveX.value - r}px; top: ${ghostCenterY.value - r}px;` +
-      `width: ${r * 2}px; height: ${r * 2}px; border-radius: 50%; overflow: hidden;`
-    )
-  })
-
-  /** 盘里的整页副本：先把盒子的左上角挪到圆盘左上角（视口坐标取负），尺寸按视口 */
-  const ghostPageStyle = computed(() => {
-    if (!ghostVisible.value) return ''
-    const r = waveRadius.value
-    return (
-      `left: ${-(waveX.value - r)}px; top: ${-(ghostCenterY.value - r)}px;` +
-      `width: ${viewport.w}px; height: ${viewport.h}px;`
-    )
-  })
-
   /**
    * 根容器的波浪层。radial-gradient 在 Skyline 实测生效（含行内自定义属性半径），
    * 且背景画在元素内容之下 —— 所以不需要独立圆盘节点、也不需要一个「不遮内容」的 z 序
@@ -273,16 +262,19 @@ export const useThemeStore = defineStore('theme', () => {
       clearInterval(waveStep)
       waveStep = null
     }
+    if (ghostDoneTimer !== null) {
+      clearTimeout(ghostDoneTimer)
+      ghostDoneTimer = null
+    }
     Object.keys(swept).forEach((k) => delete swept[Number(k)])
     waveOn.value = false
     iconMorphStarted.value = false
     waveRadius.value = 0
+    waveTargetRadius.value = 0
     ghostOn.value = false
-    // 撤盘+翻色都落地后（clearWave 在 commit 之后一帧）复位 instant：此刻真页/卡片已等于目标色，
-    // 恢复 180ms 补间是从当前色起（无视觉变化）。不复位会让下一波走分组路径（ideas/我的/详情）时
-    // 这些组件仍挂 0s 类，把分组路径的平滑补间也吞成硬切。下次 ghost 波 startWave 会重新置位。
-    ghostInstant.value = false
-    // 缓存刷新放在转场之外：下一波用的是刚量到的矩形，这一波不等它
+    // 不复位 ghostInstant：撤盘帧后真页所有承色已等于目标色，0s 补间与 180ms 补间视觉无差异；
+    // 若此处复位为 false，rootStyle 的 --d-wave-twd 从 0s 变回 180ms，Skyline 重算所有 @theme-wave
+    // 节点的 transition-duration，那一帧就是用户看到的「整体背景闪一下」。下次 startWave 会重新置位。
     refreshCaches()
   }
 
@@ -337,6 +329,7 @@ export const useThemeStore = defineStore('theme', () => {
     waveY.value = origin.y + knownScroll
     waveRadius.value = 0
     const r = coverRadius(origin.x, origin.y)
+    waveTargetRadius.value = r
 
     waveOn.value = true
     iconMorphStarted.value = false
@@ -347,7 +340,13 @@ export const useThemeStore = defineStore('theme', () => {
     // 若 instant 拖到撤盘帧才下发，撤盘帧那 1 帧真页/副本的承色还停在补间中的旧色，
     // 已截止卡片就出现「先亮（旧色）后灰（目标色）」的跳变（实测撤盘前 74.8 → 撤盘后 34.0）。
     // 起波就置位，整个波期间承色全 0 补间，撤盘帧逐像素连续。分组路径无 ghost，保持 false。
-    if (ghostOn.value) ghostInstant.value = true
+    if (ghostOn.value) {
+      ghostInstant.value = true
+    } else {
+      // 上一波若走了 ghost 路径，clearWave 不复位 ghostInstant（避免撤盘帧闪），
+      // 这里分组路径起波时复位：分组补间要 180ms 平滑，不能被 0s 吞掉。
+      ghostInstant.value = false
+    }
     nextTick(() => {
       if (waveOn.value && pending.value) iconMorphStarted.value = true
     })
@@ -358,19 +357,22 @@ export const useThemeStore = defineStore('theme', () => {
     if (!ghostOn.value)
       for (const [id, g] of [...groups]) scheduleFlip(id, g, origin, knownScroll, r, started)
 
-    // 半径每 STEP_MS 推一次：mini program 没有 JS 侧 rAF，只能用定时器手搓（兼容清单 §2.3.1 同源口径）
-    waveStep = setInterval(() => {
-      const p = Math.min(1, (Date.now() - started) / WAVE_MS)
-      waveRadius.value = r * p
-      if (p >= 1) {
-        if (waveStep !== null) {
-          clearInterval(waveStep)
-          waveStep = null
+    // ghost 路径由原生 theme-wave 组件在 UI 线程推进半径（Worklet，失败时组件内定时器降级），
+    // Vue/store 不再每 STEP_MS 写一次行内样式。无 ghost 的页面仍用原来的分组波浪步进。
+    if (!ghostOn.value) {
+      waveStep = setInterval(() => {
+        const p = Math.min(1, (Date.now() - started) / WAVE_MS)
+        waveRadius.value = r * p
+        if (p >= 1) {
+          if (waveStep !== null) {
+            clearInterval(waveStep)
+            waveStep = null
+          }
+          // 收尾把半径再放大一档，让 8px 软边也移出视口，此时视口内是实心的新主题底色
+          waveRadius.value = r * 2
         }
-        // 收尾把半径再放大一档，让 8px 软边也移出视口，此时视口内是实心的新主题底色
-        waveRadius.value = r * 2
-      }
-    }, STEP_MS)
+      }, STEP_MS)
+    }
 
     // 圆心按按下那一点的滚动量画在根容器上，缓存里的滚动量如果过期了会整圈错位，所以读准就校正
     readScrollY()
@@ -383,15 +385,16 @@ export const useThemeStore = defineStore('theme', () => {
       })
       .catch(() => {})
 
-    // 撤盘前 STEP_MS 先关掉真页补间：让 navbar/tabbar/卡片 instant 对齐目标色，
-    // 撤盘帧真页已=盘内目标色，逐像素一致、不露补间中的旧色（仅 ghost 路径才有吸边分组翻色）。
-    waveTimers.push(
-      setTimeout(() => {
-        commit()
-      }, WAVE_MS + COMMIT_LEAD)
-    )
-    // 撤盘后下一帧恢复 180ms 补间（供下次分组路径），清波时一并复位。
-    waveTimers.push(setTimeout(clearWave, WAVE_MS + COMMIT_LEAD + STEP_MS))
+    if (ghostOn.value) {
+      ghostDoneTimer = setTimeout(finishGhostWave, WAVE_MS + 500)
+    } else {
+      waveTimers.push(
+        setTimeout(() => {
+          commit()
+        }, WAVE_MS + COMMIT_LEAD)
+      )
+      waveTimers.push(setTimeout(clearWave, WAVE_MS + COMMIT_LEAD + COMMIT_TO_CLEAR))
+    }
   }
 
   /** 视口滚动偏移：波浪画在根容器上，根容器坐标系比视口高出滚过的部分 */
@@ -444,15 +447,28 @@ export const useThemeStore = defineStore('theme', () => {
 
   /** 圆盘盖满视口那一帧调用 */
   function commit(): void {
-    // 撤盘与翻色**不能**同帧写：同一 setData 里 ghostOn=false（撤盘）与 applied=resolved（翻色）
-    // 若渲染成「先撤盘、下一帧才翻色」，撤盘那一瞬真页卡片背景还是旧主题 var(--d-bg-card)
-    // = 已截止卡「先亮（旧色）后灰（目标色）」（实测 74.8→34.0）。
-    // 所以先翻色（真页此刻仍被铺满的圆盘盖着，翻色不可见），下一帧再撤盘——撤盘时真页已是目标色，
-    // 画面不断、不闪。ghostInstant 起波已置位，撤盘帧真页所有承色 0 补间、逐像素=盘内目标色。
+    // 翻色先落地、撤盘晚一帧：applied 翻转让真页 var(--d-bg-page) 瞬时跳到目标色（撤盘前被满盘盖着，
+    // 跳变不可见），nextTick 再撤盘（ghostOn=false → display:none 裁掉满盘）。
+    // 撤盘那一帧真页背景已是目标色，盘面消失时逐像素=真页，无缝。
+    // theme-wave 撤盘时 stop() 不再归 0 progress，满盘被 display:none 直接隐藏，不会闪 0 尺寸空盘。
     applied.value = resolved.value
     nextTick(() => {
       ghostOn.value = false
     })
+  }
+
+  function finishGhostWave(): void {
+    if (!ghostOn.value || !pending.value) return
+    if (ghostDoneTimer !== null) {
+      clearTimeout(ghostDoneTimer)
+      ghostDoneTimer = null
+    }
+    // 撤盘(commit)与 clearWave 之间留 2 帧（COMMIT_TO_CLEAR=66ms）：
+    // commit() 先翻 applied（真页被铺满的圆盘盖着，翻色不可见），nextTick 撤盘（ghostOn=false），
+    // 再给一帧让撤盘渲染落地，然后才 clearWave() 把 ghostInstant/waveOn 复位 ——
+    // 若同帧撤盘+清 wave，真页那一瞬承色还挂着 0s 补间（旧色），画面会闪一下旧底色。
+    waveTimers.push(setTimeout(clearWave, COMMIT_TO_CLEAR))
+    commit()
   }
 
   function setAnimate(next: boolean): void {
@@ -475,19 +491,23 @@ export const useThemeStore = defineStore('theme', () => {
     targetBackgroundHex,
     waveOn,
     iconMorphStarted,
+    waveX,
+    ghostCenterY,
+    waveTargetRadius,
+    waveDuration: WAVE_MS,
+    viewport,
     rootStyle,
     ghostInstant,
     asset,
     targetAsset,
     ghostVisible,
-    ghostDiscStyle,
-    ghostPageStyle,
     registerGhost,
     restore,
     setMode,
     setAnimate,
     toggle,
     commit,
+    finishGhostWave,
     registerSweep,
     unregisterSweep,
     refreshSweep,

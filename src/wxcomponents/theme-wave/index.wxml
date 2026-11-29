@@ -1,0 +1,7 @@
+<view class="theme-wave {{active ? '' : 'theme-wave--hidden'}}">
+  <view class="theme-wave__disc" style="{{discStyle}}">
+    <view class="theme-wave__page" style="{{pageStyle}}">
+      <slot />
+    </view>
+  </view>
+</view>

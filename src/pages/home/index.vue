@@ -71,8 +71,17 @@ const liveScrollTop = ref(0)
 /** 副本要画的卡片：起波时从列表实例抄一份引用，波中途插入/删除不会把已画的位置挪动 */
 const ghostItems = ref<PlanSummary[]>([])
 const ghostTop = ref(0)
+const waveRenderer = ref<'pending' | 'worklet' | 'fallback'>('pending')
 
 useThemeGhost()
+
+function onWaveRenderer(event: { detail?: { renderer?: 'worklet' | 'fallback' } }): void {
+  waveRenderer.value = event.detail?.renderer ?? 'pending'
+}
+
+function onWaveDone(): void {
+  theme.finishGhostWave()
+}
 
 // 「圆盘出现」= 起波首帧：副本与真实页同一帧挂载，开关形变也从同一时刻开始
 watch(
@@ -207,14 +216,23 @@ useTabScrollReset(() => {
     <BaseTabBar active="home" />
 
     <!--
-      逐像素揭示圆盘（原型）：这一页的第二份渲染 —— 导航、卡片、发布 pill、底部胶囊各再画一遍，
-      整棵绑目标主题的变量（theme.groupVarsStyle），装进随波锋长大的圆形窗口里。
-      盘沿用的是 border-radius + overflow: hidden（Skyline 实测裁剪生效，spike 弦长与理论值差 0–2px），
-      不是遮罩：mask-image / clip-path 在本环境被静默忽略，页面快照两条通道也都不成立（兼容清单 §2.6）。
-      外壳与盒内偏移全由 store 按半径逐帧算，页面只负责把内容按真页面的同一套尺寸画出来。
+      逐像素揭示圆盘：第二份实时渲染绑目标主题变量，原生 theme-wave 组件用 Worklet 在 UI 线程
+      推进圆形裁剪与盒内偏移；Worklet 不可用时由同一组件降级到 33ms 定时器，Vue/store 不参与逐帧更新。
     -->
-    <view v-if="theme.ghostVisible" class="home__ghost" :style="theme.ghostDiscStyle">
-      <view class="home__ghost-page" :style="`${theme.groupVarsStyle};${theme.ghostPageStyle}`">
+    <theme-wave
+      class="home__ghost"
+      :active="theme.ghostVisible"
+      :x="theme.waveX"
+      :y="theme.ghostCenterY"
+      :radius="theme.waveTargetRadius"
+      :duration="theme.waveDuration"
+      :viewport-width="theme.viewport.w"
+      :viewport-height="theme.viewport.h"
+      :data-renderer="waveRenderer"
+      @renderer="onWaveRenderer"
+      @done="onWaveDone"
+    >
+      <view v-if="theme.ghostVisible" class="home__ghost-page" :style="theme.groupVarsStyle">
         <BaseNavbar
           class="home__ghost-nav"
           title="点子商量局"
@@ -239,7 +257,7 @@ useTabScrollReset(() => {
         </view>
         <BaseTabBar class="home__ghost-tabbar" active="home" :pinned="false" :preview="true" />
       </view>
-    </view>
+    </theme-wave>
     <!-- 波期间把整页交互按住：真列表被滚走就和盘里那份对不上了（小程序没有 pointer-events，只能盖一层） -->
     <view v-if="theme.ghostVisible" class="home__ghost-shield" @tap="onGhostShield" />
 
@@ -335,12 +353,13 @@ useTabScrollReset(() => {
    副本的尺寸全部照抄真页面那几条：容器圆角/内缩、卡间 $card-gap、pill 与胶囊的置底偏移，
    差一个数就是盘里盘外错一位，比不切换还显眼。 */
 
-// 外壳的定位与裁剪由 store 逐帧下发（ghostDiscStyle：fixed + 直径 2r + border-radius 50% + overflow），
-// .home__ghost 这个类本身不写样式，留给 automator 按类名量盘（弦长/边缘宽度）。
-
-// 盒内偏移同样来自 store（ghostPageStyle：把视口尺寸盒的左上角挪到圆盘左上角）
+// 外壳的定位与裁剪由原生 theme-wave 组件下发；这里只保留类名供 automator 定位。
 .home__ghost-page {
   position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
   @include page-root;
   background-color: $color-bg-page;
 }

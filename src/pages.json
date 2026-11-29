@@ -4,7 +4,10 @@
       "path": "pages/home/index",
       "style": {
         "navigationStyle": "custom",
-        "navigationBarTitleText": "点子商量局"
+        "navigationBarTitleText": "点子商量局",
+        "usingComponents": {
+          "theme-wave": "/wxcomponents/theme-wave/index"
+        }
       }
     },
     {

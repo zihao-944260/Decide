@@ -1,0 +1,24 @@
+.theme-wave {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.theme-wave--hidden {
+  display: none;
+}
+
+.theme-wave__disc {
+  position: fixed;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.theme-wave__page {
+  position: absolute;
+}

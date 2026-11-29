@@ -43,12 +43,12 @@ describe('已结束卡先亮后灰——根因与修复验证', () => {
     expect(closedOf(false, 1)).toBe(false)
   })
 
-  it('theme store：起波即置位 ghostInstant，撤盘帧（commit 后）仍为 true，clearWave 才复位', async () => {
+  it('theme store：起波即置位 ghostInstant，撤盘帧（commit 后）仍为 true，分组路径起波时复位', async () => {
     setActivePinia(createPinia())
     const theme = useThemeStore()
     theme.restore()
     // 模拟首页注册了逐像素揭示副本（ghostOn=true 的前提），startWave 才走 ghost 路径
-    theme.registerGhost()
+    const release = theme.registerGhost()
     expect(theme.applied).toBe('light')
     expect(theme.ghostInstant).toBe(false)
 
@@ -64,8 +64,19 @@ describe('已结束卡先亮后灰——根因与修复验证', () => {
     // commit 后（撤盘帧）instant 仍 true → 已结束卡 --instant 类挂着 → CSS 0s 补间
     expect(theme.ghostInstant).toBe(true)
 
-    // clearWave（波彻底结束）才复位
+    // clearWave 不复位 ghostInstant（避免撤盘帧后 CSS 变量重算导致背景闪烁）
     theme.clearWave()
+    expect(theme.ghostInstant).toBe(true)
+
+    // 分组路径（无 ghost）起波时复位：分组补间要 180ms 平滑，不能被 0s 吞掉
+    release()
+    // 先翻回 light（applied=dark），再切 dark 使 pending=true，startWave 才走分组路径
+    theme.setMode('light')
+    theme.commit()
+    await nextTick()
+    theme.clearWave()
+    theme.setMode('dark')
+    theme.startWave({ x: 187, y: 40 })
     expect(theme.ghostInstant).toBe(false)
   })
 

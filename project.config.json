@@ -1,6 +1,7 @@
 {
   "setting": {
     "es6": true,
+    "compileWorklet": true,
     "postcss": true,
     "minified": true,
     "uglifyFileName": false,
