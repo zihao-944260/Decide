@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
+import { activateSwipe, deactivateSwipe } from './exclusive'
 import type { Emits, Props, SwipeAction } from './types'
 
 const emit = defineEmits<Emits>()
@@ -82,6 +83,22 @@ function baseOffset(): number {
   return open.value ? -actionsTotalPx.value : 0
 }
 
+function close(): void {
+  open.value = false
+  offset.value = 0
+}
+
+function setOpen(target: boolean): void {
+  if (target) {
+    activateSwipe(close)
+    open.value = true
+    offset.value = -actionsTotalPx.value
+  } else {
+    deactivateSwipe(close)
+    close()
+  }
+}
+
 function clamp(v: number): number {
   return Math.min(0, Math.max(-actionsTotalPx.value, v))
 }
@@ -140,8 +157,7 @@ function onTouchEnd(): void {
         ? false
         : offset.value < -actionsTotalPx.value / 2
   horizontal = false
-  open.value = target
-  offset.value = target ? -actionsTotalPx.value : 0
+  setOpen(target)
 }
 
 function onTouchCancel(): void {
@@ -151,15 +167,13 @@ function onTouchCancel(): void {
   notifySwiping(false)
   const target = offset.value < -actionsTotalPx.value / 2
   horizontal = false
-  open.value = target
-  offset.value = target ? -actionsTotalPx.value : 0
+  setOpen(target)
 }
 
 /** 展开态点卡片正文（open-container 进详情）：同步平滑收起，转场从原位开始 */
 function onCardTap(): void {
   if (!open.value) return
-  open.value = false
-  offset.value = 0
+  setOpen(false)
 }
 
 /** 点某颗按钮：只带回 key，动作分派归外层（PlanList 带上 planId 上抛给页面） */
@@ -185,6 +199,7 @@ function buttonClassList(action: SwipeAction, i: number, n: number): string[] {
 // 删除成功后本组件随列表项卸载：若卸载时手势还挂着，把竖向滚动还给列表，
 // 否则外层 scroll-y 永久卡 false（swipingCount 扣不回来）
 onUnmounted(() => {
+  deactivateSwipe(close)
   notifySwiping(false)
 })
 
