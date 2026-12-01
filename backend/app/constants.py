@@ -1,0 +1,71 @@
+from enum import IntEnum
+
+
+class ErrorCode(IntEnum):
+    OK = 0
+    INVALID_PARAM = 1001
+    UNAUTHORIZED = 1002
+    FORBIDDEN = 2001
+    NOT_FOUND = 3001
+    PLAN_CLOSED = 3002
+    DUPLICATED = 3003
+    RATE_LIMITED = 4001
+    SERVER_ERROR = 5000
+
+
+OK_MESSAGE = "ok"
+SERVER_ERROR_MESSAGE = "服务开小差了，请稍后重试"
+UNAUTHORIZED_MESSAGE = "登录状态已失效，请重新进入小程序"
+
+
+class PlanStatus(IntEnum):
+    DRAFT = 0
+    ONGOING = 1
+    ENDED = 2
+    REMOVED = 3
+
+
+class VoteType(IntEnum):
+    AGREE = 1
+    DISAGREE = 2
+
+
+class CommentStatus(IntEnum):
+    NORMAL = 0
+    REMOVED = 1
+
+
+class UserStatus(IntEnum):
+    NORMAL = 0
+    MUTED = 1
+    BANNED = 2
+
+
+LISTABLE_PLAN_STATUSES = (PlanStatus.ONGOING, PlanStatus.ENDED)
+MY_FILTERS = ("created", "joined", "ongoing", "ended")
+VOTE_TYPES = (VoteType.AGREE, VoteType.DISAGREE)
+
+TITLE_MAX = 40
+SUMMARY_MAX = 60
+OPTION_NAME_MAX = 20
+COMMENT_MAX = 500
+NICKNAME_MAX = 30
+IMAGE_MAX = 3
+OPTION_MAX = 10
+BLOCK_TEXT_MAX = 2000
+BLOCK_MAX = 100
+PLAN_ID_MAX = 64
+GENERAL_ID_MAX = 128
+OPTION_ID_MAX = 64
+PAGE_SIZE = 10
+PAGE_SIZE_MAX = 20
+COMMENT_PAGE_SIZE = 20
+DEADLINE_MAX_DAYS = 365
+TIME_BUDGET_MS = 2200
+SCHED_BATCH = 100
+RECONCILE_MAX_PLANS = 40
+MAX_EXPIRE_ROUNDS = 5
+
+PROFILE_SCENE = 1
+COMMENT_SCENE = 2
+FORUM_SCENE = 3
